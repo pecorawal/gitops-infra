@@ -4,7 +4,7 @@ Demo de **DevOps simples**: o desenvolvedor faz commit, o **OpenShift Pipelines 
 imagem, publica no **Quay do cluster gerenciado** e grava a nova tag no Git; o **Argo CD do hub**, que conhece o
 cluster gerenciado graças ao **ACM**, implanta lá. Ninguém roda `oc` no cluster de destino.
 
-📖 **[Guion de la demo (ES)](docs/guion-demo.md)** · **[Métricas DORA](docs/kpis-devops.md)**
+📖 **[Guion de la demo (ES)](docs/guion-demo.md)** · **[Métricas DORA](docs/kpis-devops.md)** · **[Cluster-raiz ARO HCP](aro-hcp/README.md)**
 
 ```
  desarrollador                 HUB  (ACM + OpenShift GitOps + OpenShift Pipelines)
@@ -50,6 +50,7 @@ oc create -f devops/pipeline/manual/pipelinerun.yaml     # build inicial → DEV
 | `demo/` | `etapa.sh` e as variações de `lib.js` de cada etapa | notebook |
 | `kpis/` | coleta das métricas DORA | notebook |
 | `scripts/preparar.sh` | preparação D-1 | notebook |
+| [`aro-hcp/`](aro-hcp/README.md) | **cluster-raiz** (ARO HCP 4.22, futuro hub): pré-requisitos do Azure, cluster, node pool, acesso e integração com o Entra ID — `prereqs-azure.sh` e `criar-cluster.sh`, parâmetros em `aro-hcp.env` | notebook |
 
 **Requisitos:** OpenShift ≥ 4.16 nos dois clusters; no hub ACM ≥ 2.11, OpenShift GitOps ≥ 1.12 e
 OpenShift Pipelines ≥ 1.17 (Tasks `git-clone` e `buildah` em `openshift-pipelines`); Quay no cluster gerenciado

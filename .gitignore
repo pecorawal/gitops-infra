@@ -1,2 +1,5 @@
 creds*
 creds/*
+devops/aro-hcp/.saida/
+kubeconfig
+*.kubeconfig
