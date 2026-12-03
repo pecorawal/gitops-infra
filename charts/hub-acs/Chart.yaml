@@ -1,0 +1,5 @@
+apiVersion: v2
+name: hub-acs
+description: "Red Hat Advanced Cluster Security no hub: operador, Central e SecuredCluster do próprio hub"
+type: application
+version: 0.1.0

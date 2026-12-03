@@ -1,0 +1,9 @@
+operator:
+  name: openshift-pipelines-operator-rh
+  namespace: openshift-operators     # já existe, com OperatorGroup global
+  createNamespace: false
+  operatorGroup: none
+  channel: pipelines-1.24
+# O operador cria sozinho o TektonConfig "config" (perfil all): Pipelines, Triggers,
+# Chains, Results, console plugin e as Tasks do resolver de cluster (git-clone, buildah…)
+# em openshift-pipelines. Nada mais a declarar aqui.

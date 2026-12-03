@@ -1,0 +1,53 @@
+{{- /*
+  Uma Application por componente ligado. O bloco do componente em values vira o
+  values do chart charts/hub-<componente>, sem nenhum arquivo intermediário.
+*/ -}}
+{{- $g := .Values.global }}
+{{- range $name := list "gitops" "pipelines" "acm" "acs" "quay" }}
+{{- $c := index $.Values $name | default dict }}
+{{- if $c.enabled }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hub-{{ $name }}
+  namespace: {{ $g.argoNamespace }}
+  labels:
+    app.kubernetes.io/part-of: hub-platform
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $c.syncWave | default "0" | quote }}
+  {{- /* o gitops nunca leva o finalizer: apagá-lo derrubaria o próprio Argo CD */}}
+  {{- if and $g.uninstallOnDisable (ne $name "gitops") }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  {{- end }}
+spec:
+  project: {{ $g.project }}
+  source:
+    repoURL: {{ $g.repoURL }}
+    targetRevision: {{ $g.targetRevision }}
+    path: charts/hub-{{ $name }}
+    helm:
+      releaseName: hub-{{ $name }}
+      valuesObject:
+        {{- toYaml (omit $c "enabled" "syncWave") | nindent 8 }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $g.argoNamespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Os CRs (MultiClusterHub, Central, QuayRegistry…) só existem depois que o
+      # operador instala os CRDs: sem isto o primeiro sync falha no dry-run.
+      - SkipDryRunOnMissingResource=true
+      - ServerSideApply=true
+    retry:
+      limit: 30
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
+{{- end }}
+{{- end }}

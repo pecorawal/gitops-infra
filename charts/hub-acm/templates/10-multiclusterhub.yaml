@@ -1,0 +1,16 @@
+# O MultiClusterHub só pode existir depois do CRD (instalado pelo operador):
+# wave 1 + SkipDryRunOnMissingResource + o retry da Application cobrem a espera.
+apiVersion: operator.open-cluster-management.io/v1
+kind: MultiClusterHub
+metadata:
+  name: {{ .Values.multiClusterHub.name }}
+  namespace: {{ .Values.operator.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  availabilityConfig: {{ .Values.multiClusterHub.availabilityConfig }}
+  {{- with .Values.multiClusterHub.overrides }}
+  overrides:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}

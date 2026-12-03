@@ -1,0 +1,15 @@
+operator:
+  name: advanced-cluster-management
+  namespace: open-cluster-management
+  createNamespace: true
+  operatorGroup: own            # o ACM só aceita OwnNamespace
+  channel: release-5.0          # o ACM instala o multicluster-engine sozinho
+
+multiClusterHub:
+  name: multiclusterhub
+  # Basic: 1 réplica de cada componente (hub de laboratório/demo, cabe em 3 workers).
+  # High: 2 réplicas (produção).
+  availabilityConfig: Basic
+  # Liga/desliga componentes do MultiClusterHub, ex.:
+  #   overrides: {components: [{name: cluster-backup, enabled: true}]}
+  overrides: {}

@@ -19,6 +19,9 @@ spec:
     path: bootstrap
     directory:
       recurse: true
+      # bootstrap/hub/ é a plataforma do cluster-raiz, com raiz própria
+      # (bootstrap/hub/02-root-hub.yaml): o values.yaml de lá não é manifesto.
+      exclude: 'hub/*'
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: openshift-gitops

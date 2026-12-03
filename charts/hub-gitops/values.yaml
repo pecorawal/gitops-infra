@@ -1,0 +1,6 @@
+operator:
+  name: openshift-gitops-operator
+  namespace: openshift-gitops-operator
+  createNamespace: true
+  operatorGroup: all
+  channel: gitops-1.22

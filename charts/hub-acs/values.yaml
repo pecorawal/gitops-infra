@@ -1,0 +1,34 @@
+operator:
+  name: rhacs-operator
+  namespace: rhacs-operator
+  createNamespace: true
+  operatorGroup: all            # o operador do ACS roda em AllNamespaces
+  channel: rhacs-5.0
+
+namespace: stackrox             # onde ficam Central e SecuredCluster
+
+central:
+  name: stackrox-central-services
+  route: true                   # console do ACS em https://central-stackrox.apps.<domínio>
+  # Reduzido para caber num hub de 3 workers junto com ACM e Quay.
+  # Produção: remova os blocos de resources e use os padrões do operador.
+  resources:
+    requests: {cpu: 500m, memory: 2Gi}
+    limits:   {cpu: "2",  memory: 6Gi}
+  db:
+    resources:
+      requests: {cpu: 500m, memory: 2Gi}
+      limits:   {cpu: "2",  memory: 6Gi}
+
+scannerV4:
+  replicas: 1                   # indexer e matcher sem autoscaling
+
+securedCluster:
+  enabled: true                 # o próprio hub também é protegido pelo ACS
+  name: stackrox-secured-cluster-services
+  clusterName: hub              # como o cluster aparece no console do ACS
+  # A SecuredCluster precisa de um segredo de registro emitido pelo Central.
+  # Um Job (hook do Argo CD) pede esse segredo à API do Central, com a senha do
+  # admin, e o grava no namespace. Ver templates/30-registro-securedcluster.yaml.
+  registrationJob:
+    image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest

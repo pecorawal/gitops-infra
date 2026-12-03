@@ -1,0 +1,5 @@
+apiVersion: v2
+name: hub-acm
+description: "Red Hat Advanced Cluster Management no hub: operador e MultiClusterHub"
+type: application
+version: 0.1.0

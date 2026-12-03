@@ -1,0 +1,7 @@
+apiVersion: v2
+name: hub-platform
+description: >-
+  App-of-apps do cluster-raiz (hub). Emite uma Application do Argo CD por componente
+  ligado: OpenShift GitOps, OpenShift Pipelines, ACM, ACS e Quay.
+type: application
+version: 0.1.0

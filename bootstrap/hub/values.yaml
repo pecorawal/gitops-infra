@@ -1,0 +1,64 @@
+# ---------------------------------------------------------------------------
+#  PLATAFORMA DO CLUSTER-RAIZ (hub) — o único arquivo a editar
+# ---------------------------------------------------------------------------
+#  Lido por charts/hub-platform (Application hub-platform, 02-root-hub.yaml).
+#  enabled: true/false liga ou desliga o componente. Os demais campos de cada
+#  bloco vão para o chart charts/hub-<componente> e sobrepõem o values.yaml dele.
+#
+#  Canais: os mais novos que o catálogo do OpenShift 4.22 oferecia em dez/2026.
+#  Para conferir ou subir de versão:
+#    oc get packagemanifest <pacote> -n openshift-marketplace \
+#      -o jsonpath='{range .status.channels[*]}{.name}{"\t"}{.currentCSV}{"\n"}{end}'
+# ---------------------------------------------------------------------------
+
+global:
+  repoURL: https://github.com/pecorawal/gitops-infra.git
+  targetRevision: devops
+  project: default
+  argoNamespace: openshift-gitops
+  # false: desligar um componente remove a Application, mas deixa o operador e o
+  #        que ele criou no cluster. Desinstalação é manual (bootstrap/hub/README.md).
+  # true:  desligar também apaga, pelo Argo CD, tudo o que o componente criou.
+  uninstallOnDisable: false
+
+# OpenShift GitOps (o próprio Argo CD). Instalado à mão em 00-gitops-operator.yaml;
+# a partir daqui a Subscription é mantida por Git. Não desligue.
+gitops:
+  enabled: true
+  syncWave: "0"
+  operator:
+    channel: gitops-1.22          # openshift-gitops-operator.v1.22.x
+
+# OpenShift Pipelines (Tekton). A esteira de devops/pipeline roda aqui.
+pipelines:
+  enabled: true
+  syncWave: "1"
+  operator:
+    channel: pipelines-1.24       # openshift-pipelines-operator-rh.v1.24.x
+
+# Red Hat Advanced Cluster Management (inclui o multicluster engine).
+acm:
+  enabled: true
+  syncWave: "1"
+  operator:
+    channel: release-5.0          # advanced-cluster-management.v5.0.x
+  multiClusterHub:
+    availabilityConfig: Basic     # Basic (1 réplica) | High (produção)
+
+# Red Hat Advanced Cluster Security: Central no hub + o hub como cluster protegido.
+acs:
+  enabled: true
+  syncWave: "2"
+  operator:
+    channel: rhacs-5.0            # rhacs-operator.v5.0.x
+  securedCluster:
+    enabled: true
+    clusterName: hub
+
+# Red Hat Quay. ANTES de ligar: bootstrap/hub/scripts/quay-storage-azure.sh
+# (cria a storage account e o Secret quay-config-bundle).
+quay:
+  enabled: true
+  syncWave: "2"
+  operator:
+    channel: stable-5.0           # quay-operator.v5.0.x

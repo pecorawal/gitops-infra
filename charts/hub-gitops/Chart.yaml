@@ -1,0 +1,5 @@
+apiVersion: v2
+name: hub-gitops
+description: "OpenShift GitOps no hub: Subscription do operador e ajustes da instância openshift-gitops"
+type: application
+version: 0.1.0

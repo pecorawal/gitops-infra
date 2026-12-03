@@ -1,0 +1,42 @@
+# ---------------------------------------------------------------------------
+#  OPENSHIFT GITOPS NO CLUSTER-RAIZ (hub) — aplicar uma vez, à mão
+# ---------------------------------------------------------------------------
+#  É o único operador instalado fora do Argo CD: sem ele não há Argo CD para
+#  instalar o resto. Depois de instalado, o chart charts/hub-gitops assume esta
+#  mesma Subscription (troca de canal passa a ser por Git).
+#
+#    oc apply -f bootstrap/hub/00-gitops-operator.yaml
+#
+#  Canal: o mais novo que o catálogo do OpenShift 4.22 oferece. Confira com:
+#    oc get packagemanifest openshift-gitops-operator -n openshift-marketplace \
+#      -o jsonpath='{range .status.channels[*]}{.name}{"\t"}{.currentCSV}{"\n"}{end}'
+#  Fixamos o canal da versão (gitops-1.22), e não "latest", para que um upgrade
+#  de versão menor seja uma decisão no Git, e não uma surpresa.
+# ---------------------------------------------------------------------------
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshift-gitops-operator
+  labels:
+    openshift.io/cluster-monitoring: "true"
+---
+# Sem targetNamespaces = modo AllNamespaces, o exigido pelo GitOps Operator.
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: openshift-gitops-operator
+  namespace: openshift-gitops-operator
+spec:
+  upgradeStrategy: Default
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: openshift-gitops-operator
+  namespace: openshift-gitops-operator
+spec:
+  name: openshift-gitops-operator
+  channel: gitops-1.22
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic

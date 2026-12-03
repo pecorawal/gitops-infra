@@ -1,0 +1,21 @@
+{{- if .Values.securedCluster.enabled }}
+# Sobe depois do segredo de registro (wave 3). Enquanto ele não existe, o sensor
+# fica esperando: não é erro.
+apiVersion: platform.stackrox.io/v1alpha1
+kind: SecuredCluster
+metadata:
+  name: {{ .Values.securedCluster.name }}
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  clusterName: {{ .Values.securedCluster.clusterName }}
+  # Central no mesmo cluster: endereço interno do Service
+  centralEndpoint: central.{{ .Values.namespace }}.svc:443
+  scannerV4:
+    indexer:
+      scaling:
+        autoScaling: Disabled
+        replicas: {{ .Values.scannerV4.replicas }}
+{{- end }}

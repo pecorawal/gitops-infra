@@ -1,0 +1,19 @@
+# Valores padrão. O hub real usa bootstrap/hub/values.yaml, que sobrepõe estes.
+# Cada bloco de componente é repassado inteiro (valuesObject) ao chart charts/hub-<componente>.
+
+global:
+  repoURL: https://github.com/pecorawal/gitops-infra.git
+  targetRevision: devops
+  project: default
+  argoNamespace: openshift-gitops
+  # false (padrão): desligar um componente só remove a Application; o operador e
+  #   o que ele criou continuam no cluster (desinstalação é manual, ver README).
+  # true: o Argo CD apaga tudo o que a Application criou. Nunca vale para o gitops.
+  uninstallOnDisable: false
+
+# Ordem em que as Applications aparecem/sincronizam (sync-wave do app-of-apps)
+gitops:    {enabled: true,  syncWave: "0"}
+pipelines: {enabled: true,  syncWave: "1"}
+acm:       {enabled: true,  syncWave: "1"}
+acs:       {enabled: true,  syncWave: "2"}
+quay:      {enabled: false, syncWave: "2"}

@@ -1,0 +1,30 @@
+# ---------------------------------------------------------------------------
+#  PERMISSÃO DO ARGO CD NO HUB — aplicar uma vez, à mão, como cluster-admin
+# ---------------------------------------------------------------------------
+#  O Argo CD do hub instala operadores (Subscriptions em vários namespaces),
+#  cria CRs cluster-scoped do ACM e registra clusters. Por isso o
+#  application-controller da instância openshift-gitops recebe cluster-admin.
+#
+#    oc apply -f bootstrap/hub/01-argocd-rbac.yaml
+#
+#  Fica fora do que o Argo CD sincroniza pelo mesmo motivo de
+#  argocd/00-rbac-acm.yaml: uma ServiceAccount não pode se dar uma permissão
+#  que ainda não tem. Este binding já cobre tudo o que o 00-rbac-acm.yaml dá.
+#
+#  Troca consciente: no hub, o Argo CD é o "dono" da plataforma. Proteja-o como
+#  tal: só o time de plataforma escreve na branch que ele lê.
+# ---------------------------------------------------------------------------
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: openshift-gitops-cluster-admin
+  labels:
+    app.kubernetes.io/part-of: hub-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: openshift-gitops-argocd-application-controller
+    namespace: openshift-gitops

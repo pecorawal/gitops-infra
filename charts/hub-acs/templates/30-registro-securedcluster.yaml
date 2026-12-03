@@ -1,0 +1,90 @@
+{{- if .Values.securedCluster.enabled }}
+{{- $ns := .Values.namespace }}
+# ---------------------------------------------------------------------------
+#  REGISTRO DO HUB NO CENTRAL (sem passo manual)
+# ---------------------------------------------------------------------------
+#  A SecuredCluster só conecta ao Central com um segredo de registro emitido por
+#  ele (CRS, "cluster registration secret"). Este Job, um hook do Argo CD:
+#    1. espera o Central responder;
+#    2. usa a senha do admin (Secret central-htpasswd, criado pelo operador);
+#    3. pede um CRS em /v1/cluster-init/crs e aplica o Secret devolvido.
+#  É idempotente: se o segredo já existe, termina sem fazer nada.
+# ---------------------------------------------------------------------------
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: acs-registro-hub
+  namespace: {{ $ns }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: acs-registro-hub
+  namespace: {{ $ns }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "create", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: acs-registro-hub
+  namespace: {{ $ns }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: acs-registro-hub
+subjects:
+  - kind: ServiceAccount
+    name: acs-registro-hub
+    namespace: {{ $ns }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: acs-registro-hub
+  namespace: {{ $ns }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  backoffLimit: 20
+  activeDeadlineSeconds: 3600
+  template:
+    spec:
+      serviceAccountName: acs-registro-hub
+      restartPolicy: OnFailure
+      containers:
+        - name: registro
+          image: {{ .Values.securedCluster.registrationJob.image }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              NS={{ $ns }}
+              if oc get secret cluster-registration-secret -n "$NS" >/dev/null 2>&1 \
+                 || oc get secret sensor-tls -n "$NS" >/dev/null 2>&1; then
+                echo "segredo de registro já existe: nada a fazer"; exit 0
+              fi
+              until oc get secret central-htpasswd -n "$NS" >/dev/null 2>&1; do
+                echo "esperando o Secret central-htpasswd"; sleep 15; done
+              PASS=$(oc get secret central-htpasswd -n "$NS" -o jsonpath='{.data.password}' | base64 -d)
+              API=https://central.$NS.svc
+              until curl -skf -u "admin:$PASS" "$API/v1/ping" >/dev/null; do
+                echo "esperando o Central responder"; sleep 15; done
+              RESP=$(curl -skf -u "admin:$PASS" -X POST "$API/v1/cluster-init/crs" \
+                       -H 'Content-Type: application/json' \
+                       -d "{\"name\":\"{{ .Values.securedCluster.clusterName }}-$(date +%Y%m%d%H%M%S)\"}")
+              # resposta: {"meta":{...},"crs":"<YAML do Secret em base64>"}
+              CRS=$(printf '%s' "$RESP" | tr -d '\n' | sed -E 's/.*"crs" *: *"([^"]+)".*/\1/')
+              printf '%s' "$CRS" | base64 -d | oc apply -n "$NS" -f -
+              echo "segredo de registro aplicado"
+{{- end }}

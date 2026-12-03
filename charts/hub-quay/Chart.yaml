@@ -1,0 +1,5 @@
+apiVersion: v2
+name: hub-quay
+description: "Red Hat Quay no hub: operador e QuayRegistry com storage no Azure Blob"
+type: application
+version: 0.1.0

@@ -1,0 +1,33 @@
+# ---------------------------------------------------------------------------
+#  RAIZ DA PLATAFORMA DO HUB — aplicar uma vez, à mão
+# ---------------------------------------------------------------------------
+#    oc apply -f bootstrap/hub/02-root-hub.yaml
+#
+#  Renderiza charts/hub-platform com bootstrap/hub/values.yaml: uma Application
+#  por componente ligado (hub-gitops, hub-pipelines, hub-acm, hub-acs, hub-quay).
+#  Daqui em diante, ligar/desligar ou trocar versão = editar o values.yaml e
+#  commitar.
+# ---------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hub-platform
+  namespace: openshift-gitops
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pecorawal/gitops-infra.git
+    targetRevision: devops
+    path: charts/hub-platform
+    helm:
+      releaseName: hub-platform
+      # ../../ leva de charts/hub-platform até a raiz do repositório
+      valueFiles:
+        - ../../bootstrap/hub/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: openshift-gitops
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
