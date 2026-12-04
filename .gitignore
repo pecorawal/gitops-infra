@@ -3,3 +3,4 @@ creds/*
 devops/aro-hcp/.saida/
 kubeconfig
 *.kubeconfig
+devops/aro-hcp/aro-hcp.env

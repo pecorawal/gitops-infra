@@ -35,7 +35,14 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 ENV_FILE=${ARO_HCP_ENV:-devops/aro-hcp/aro-hcp.env}
-# shellcheck source=aro-hcp.env
+if [[ ! -f "$ENV_FILE" ]]; then
+  printf '  \033[31m✘\033[0m %s não existe: cp devops/aro-hcp/aro-hcp.env.example devops/aro-hcp/aro-hcp.env e preencha\n' "$ENV_FILE" >&2; exit 1
+fi
+if grep -qE '^[A-Z0-9_]+="?PLACEHOLDER' "$ENV_FILE"; then
+  printf '  \033[31m✘\033[0m %s ainda tem PLACEHOLDER em: %s\n' "$ENV_FILE" \
+    "$(grep -oE '^[A-Z0-9_]+="?PLACEHOLDER' "$ENV_FILE" | cut -d= -f1 | tr '\n' ' ')" >&2; exit 1
+fi
+# shellcheck source=aro-hcp.env.example
 source "$ENV_FILE"
 
 DRY=0; ARGS=()

@@ -19,8 +19,16 @@
 # ---------------------------------------------------------------------------
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-# shellcheck source=../../../devops/aro-hcp/aro-hcp.env
-source "${ARO_HCP_ENV:-devops/aro-hcp/aro-hcp.env}"
+ENV_FILE=${ARO_HCP_ENV:-devops/aro-hcp/aro-hcp.env}
+if [[ ! -f "$ENV_FILE" ]]; then
+  printf '  \033[31m✘\033[0m %s não existe: cp devops/aro-hcp/aro-hcp.env.example devops/aro-hcp/aro-hcp.env e preencha\n' "$ENV_FILE" >&2; exit 1
+fi
+if grep -qE '^[A-Z0-9_]+="?PLACEHOLDER' "$ENV_FILE"; then
+  printf '  \033[31m✘\033[0m %s ainda tem PLACEHOLDER em: %s\n' "$ENV_FILE" \
+    "$(grep -oE '^[A-Z0-9_]+="?PLACEHOLDER' "$ENV_FILE" | cut -d= -f1 | tr '\n' ' ')" >&2; exit 1
+fi
+# shellcheck source=../../../devops/aro-hcp/aro-hcp.env.example
+source "$ENV_FILE"
 DRY=0; [[ " $* " == *" --dry-run "* ]] && DRY=1
 # shellcheck source=../../../devops/aro-hcp/lib-az.sh
 source devops/aro-hcp/lib-az.sh

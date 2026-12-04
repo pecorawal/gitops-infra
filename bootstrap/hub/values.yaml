@@ -50,7 +50,7 @@ acs:
   enabled: true
   syncWave: "2"
   operator:
-    channel: rhacs-5.0            # rhacs-operator.v5.0.x
+    channel: rhacs-5.0            # rhacs-operator.v5.0.x (5.0.1 em dez/2026)
   securedCluster:
     enabled: true
     clusterName: hub

@@ -96,11 +96,21 @@ Como conferir: no terminal em [A.3](#a3-login-e-conferência-da-conta), no porta
 
 ## 2. Parâmetros: `aro-hcp.env`
 
-É o único arquivo a editar, e nele não vai segredo nenhum. No caminho A, os scripts e os comandos leem
-dele. No caminho B, são os **nomes e valores que você digita no portal**. Use os mesmos, porque o
+O repositório traz só o **modelo**, `aro-hcp.env.example`, com todas as variáveis valendo
+`PLACEHOLDER`. O arquivo de verdade, `aro-hcp.env`, é a sua cópia preenchida: fica **fora do Git**
+(está no `.gitignore`) e nele não vai segredo nenhum.
+
+```bash
+cp devops/aro-hcp/aro-hcp.env.example devops/aro-hcp/aro-hcp.env
+# troque cada PLACEHOLDER; a coluna "Sugestão" abaixo serve de ponto de partida
+grep -n PLACEHOLDER devops/aro-hcp/aro-hcp.env      # vazio = pronto
+```
+
+Os scripts param, listando as variáveis, enquanto o arquivo não existir ou tiver algum `PLACEHOLDER`.
+No caminho A, os scripts e os comandos leem dele. No caminho B, são os **nomes e valores que você digita no portal**. Use os mesmos, porque o
 `criar-cluster.sh` procura os recursos pelo nome.
 
-| Variável | Padrão | Valor resolvido (o que se digita no portal) | O que é |
+| Variável | Sugestão | Valor resolvido (o que se digita no portal) | O que é |
 |---|---|---|---|
 | `LOCATION` | `canadacentral` | **Canada Central** | Região. Ver [3.1](#31-região-três-condições). **Não muda depois de criado.** |
 | `CLUSTER_NAME` | `hub-aro-hcp-rp` | `hub-aro-hcp-rp` | Nome do cluster e prefixo das identidades. |
@@ -418,6 +428,7 @@ az rest --method get --url "https://graph.microsoft.com/v1.0/me/memberOf" \
 ### A.4 Pré-requisitos com o script
 
 ```bash
+cp devops/aro-hcp/aro-hcp.env.example devops/aro-hcp/aro-hcp.env   # uma vez; preencha (cap. 2)
 ./devops/aro-hcp/prereqs-azure.sh --dry-run     # só lê e mostra o que criaria
 ./devops/aro-hcp/prereqs-azure.sh               # cria (idempotente: o que existe é mantido)
 ```
@@ -787,7 +798,8 @@ No Cloud Shell:
 
 ```bash
 git clone -b devops <url-deste-repositório> gitops-infra && cd gitops-infra
-# se mudou algum nome no portal, ajuste devops/aro-hcp/aro-hcp.env antes
+cp devops/aro-hcp/aro-hcp.env.example devops/aro-hcp/aro-hcp.env
+# preencha com os MESMOS nomes e valores usados no portal (capítulo 2)
 ./devops/aro-hcp/prereqs-azure.sh saida          # só lê do Azure e grava o .saida
 ./devops/aro-hcp/prereqs-azure.sh --dry-run      # tudo deve aparecer como "já existe"
 ./devops/aro-hcp/criar-cluster.sh                # passos 2 a 4

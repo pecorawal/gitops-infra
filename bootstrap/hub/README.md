@@ -30,7 +30,7 @@ operadores compatíveis com ela, então o canal mais novo dele é o mais novo co
 | OpenShift GitOps | `openshift-gitops-operator` | `gitops-1.22` | 1.22.5 |
 | OpenShift Pipelines | `openshift-pipelines-operator-rh` | `pipelines-1.24` | 1.24.4 |
 | Advanced Cluster Management | `advanced-cluster-management` | `release-5.0` | 5.0.1 (instala o multicluster engine 5.0) |
-| Advanced Cluster Security | `rhacs-operator` | `rhacs-5.0` | 5.0.0 |
+| Advanced Cluster Security | `rhacs-operator` | `rhacs-5.0` | 5.0.1 |
 | Quay | `quay-operator` | `stable-5.0` | 5.0.0 |
 
 Os canais são fixados por versão, e não `latest`/`stable`: subir de versão menor é uma mudança no Git.
@@ -153,8 +153,12 @@ O Argo CD cria a Application `hub-platform`, e ela, uma Application por componen
 ### 5. Acompanhar
 
 ```bash
-oc --context hub get applications -n openshift-gitops
+oc --context hub get applications.argoproj.io -n openshift-gitops
 ```
+
+> Use sempre `applications.argoproj.io`. Depois que o ACM sobe, existe outro CRD chamado
+> `applications` (`app.k8s.io`, do próprio ACM), e um `oc get applications` passa a mostrar esse,
+> respondendo *No resources found*.
 
 | Application | Pronto quando | Tempo |
 |---|---|---|
@@ -266,6 +270,7 @@ Todos usam o mesmo modelo de operador (`templates/_operator.tpl`): waves −3 (n
 | `hub-*` com `forbidden … openshift-gitops-argocd-application-controller` | Falta o passo 2 | `oc apply -f bootstrap/hub/01-argocd-rbac.yaml` |
 | QuayRegistry com `ConfigInvalid` ou pods do Quay reiniciando | Secret `quay-config-bundle` ausente ou storage inacessível | Rodar o passo 3. Conferir que a storage account aceita chave de acesso. |
 | Pods `Pending` com `Insufficient cpu`/`memory` | Hub pequeno para tudo ligado | Mais workers (`NP_REPLICAS` no `aro-hcp.env` e `az aro hcp cluster nodepool update`) ou desligar um componente. |
+| `oc get applications` responde *No resources found* com o ACM instalado | O ACM tem outro CRD `applications` (`app.k8s.io`) | `oc get applications.argoproj.io -n openshift-gitops` |
 | ACS sem o cluster `hub` no console | Job de registro não terminou | `oc logs job/acs-registro-hub -n stackrox` |
 
 ## Depois do hub
