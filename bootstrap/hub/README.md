@@ -20,6 +20,46 @@ instalado **pelo Argo CD a partir do Git**, e cada componente liga ou desliga co
                                  └─ hub-quay       Quay: QuayRegistry com storage no Azure Blob
 ```
 
+## Roteiro completo: o que é manual e por quê
+
+Do zero até o hub pronto, estes são **todos** os passos que alguém executa: script, comando ou
+clique. O resto acontece sozinho (operadores, Argo CD). A coluna *Por que é manual* explica por que
+o passo não está no Git.
+
+| # | Passo | Comando | Por que é manual | Quando |
+|---|---|---|---|---|
+| 1 | Parâmetros do cluster | `cp devops/aro-hcp/aro-hcp.env.example devops/aro-hcp/aro-hcp.env` e preencher | O arquivo preenchido é do ambiente (região, nomes, faixas de rede): fica fora do Git. Os scripts param enquanto houver `PLACEHOLDER`. | Uma vez |
+| 2 | Pré-requisitos do Azure | `./devops/aro-hcp/prereqs-azure.sh` | Ainda não há cluster nem Argo CD: rede, identidades, Key Vault e papéis precisam existir antes. | Uma vez |
+| 3 | Cluster, node pool e acesso | `./devops/aro-hcp/criar-cluster.sh` | Idem: é o próprio cluster que vai rodar o Argo CD. | Uma vez |
+| 4 | Login com o Entra ID | capítulo 6 do [README do ARO HCP](../../devops/aro-hcp/README.md#6-integração-com-o-microsoft-entra-id) | Cria objetos no Entra ID corporativo (fora do cluster), muitas vezes por outra equipe. | Uma vez |
+| 5 | Renovar o acesso admin | `./devops/aro-hcp/criar-cluster.sh acesso` | A credencial admin do ARO HCP expira em **24 h**. | Antes de cada sessão de trabalho como admin |
+| 6 | Pull secret da Red Hat | `oc create secret … additional-pull-secret` ([passo 0](#0-pull-secret-da-red-hat-obrigatório-no-aro-hcp)) | É credencial pessoal ou da organização: não pode ir para o Git. Sem ela nenhum operador Red Hat instala. | Uma vez |
+| 7 | Operador do GitOps | `oc apply -f bootstrap/hub/00-gitops-operator.yaml` ([passo 1](#1-instalar-o-openshift-gitops)) | Sem Argo CD não há quem instale o Argo CD. | Uma vez |
+| 8 | Permissão do Argo CD | `oc apply -f bootstrap/hub/01-argocd-rbac.yaml` ([passo 2](#2-dar-ao-argo-cd-permissão-de-instalar-a-plataforma)) | Uma ServiceAccount não pode se dar `cluster-admin`: só um humano com `cluster-admin`. | Uma vez |
+| 9 | Storage do Quay | `./bootstrap/hub/scripts/quay-storage-azure.sh` ([passo 3](#3-storage-do-quay-só-se-quayenabled-true)) | Cria recurso **no Azure** (fora do cluster) e grava a chave da storage account, que não pode ir para o Git. | Uma vez, antes de ligar o Quay |
+| 10 | Raiz da plataforma | `oc apply -f bootstrap/hub/02-root-hub.yaml` ([passo 4](#4-raiz-da-plataforma)) | É o ponto de partida do Argo CD. Depois dele, tudo é Git. | Uma vez |
+| 11 | Primeira conta do Quay | **Create Account** com `quayadmin` ([passo 6](#6-primeiro-acesso-a-cada-console)) | O Quay não cria usuário sozinho. Faça logo: até lá, qualquer um com acesso à rota pode criar a conta. | Uma vez, logo após o Quay subir |
+| 12 | Mais workers (recomendado) | `NP_REPLICAS` no `aro-hcp.env` + `az aro hcp cluster nodepool update -g <rg> --cluster-name <cluster> -n workers --replicas 5` (conferir a quota antes: `prereqs-azure.sh verificar`) | O node pool é recurso do Azure, gerido pelos scripts do ARO HCP, não pelo Argo CD. | Antes de usar o hub de verdade |
+
+Tudo o que não está nesta tabela (versão, liga/desliga, parâmetros dos componentes) muda por
+**commit** no [`values.yaml`](values.yaml).
+
+## Registro da primeira instalação (dez/2026)
+
+O que aconteceu ao seguir este roteiro no cluster-raiz `canadacentral`, 3 × `Standard_D8s_v6`:
+
+| Etapa | Resultado | Tempo |
+|---|---|---|
+| Operador do GitOps | Travou em `BundleUnpackFailed`: o ARO HCP não tinha o pull secret da Red Hat. Depois do Secret, apagar o job de unpack bastou. | ~1 min após o pull secret |
+| Operadores de Pipelines, ACM, ACS e Quay | Instalados pelo Argo CD sem intervenção | ~3 min |
+| ACM | MultiClusterHub `Running` | ~9 min |
+| ACS | Central e SecuredCluster `Available`. O Job registrou o hub sozinho no Central | ~10 min |
+| Quay | `Available=True` ~8 min depois do script do storage. `/health/endtoend` OK (auth, banco, redis, storage) | ~8 min |
+| Argo CD | 6 Applications `Synced`/`Healthy`. Uma correção no chart: o Quay 5.0 acrescenta o componente `cache`, que passou a ser declarado | — |
+
+Capacidade com tudo ligado (requests): CPU de 59 a 80% e memória de 48 a 67% por worker. Funciona,
+mas sobra pouco para as esteiras: para uso real, 4 ou 5 workers.
+
 ## Versões
 
 As do catálogo do OpenShift **4.22** em dez/2026. O catálogo de cada versão do OpenShift só lista
@@ -64,6 +104,8 @@ done
 
 - Cluster-raiz criado e com o contexto `hub` válido (credencial admin de 24 h):
   `./devops/aro-hcp/criar-cluster.sh acesso`.
+- `devops/aro-hcp/aro-hcp.env` preenchido (cópia do `.example`, sem `PLACEHOLDER`). O script do Quay
+  lê dele a região, o RG e o contexto do hub.
 - `oc`, `az` (≥ 2.93) e `helm` (opcional, para conferir os charts) na estação.
 - Os arquivos deste diretório **no GitHub**, na branch que o `02-root-hub.yaml` aponta (`devops`).
   O Argo CD lê do repositório remoto, não da sua cópia local.
@@ -79,13 +121,21 @@ parado em `BundleUnpackFailed`, e o job de unpack em `openshift-marketplace` mos
 O ARO HCP já traz o mecanismo: o DaemonSet `global-pull-secret-syncer` (em `kube-system`) junta o
 Secret `additional-pull-secret` ao pull secret dos nodes.
 
-1. Baixe o seu pull secret em <https://console.redhat.com/openshift/downloads> (*Pull secret*).
-2. Crie o Secret:
+1. Baixe o seu pull secret em <https://console.redhat.com/openshift/downloads> (*Pull secret*) e
+   guarde-o em `creds/` na raiz do repositório. Essa pasta está no `.gitignore`. Em qualquer outro
+   lugar do repositório ele **seria versionado**. Fora do repositório é ainda mais seguro.
+
+   ```bash
+   mkdir -p creds && mv ~/Downloads/pull-secret.txt creds/ && chmod 600 creds/pull-secret.txt
+   git status --short creds/        # não deve listar nada
+   ```
+
+2. Crie o Secret (se responder *already exists*, ele já foi criado: siga em frente):
 
    ```bash
    oc --context hub create secret generic additional-pull-secret -n kube-system \
      --type=kubernetes.io/dockerconfigjson \
-     --from-file=.dockerconfigjson=$HOME/Downloads/pull-secret.txt
+     --from-file=.dockerconfigjson=creds/pull-secret.txt
    ```
 
 3. Confira (1 a 2 minutos): os pods do syncer reiniciam a sincronização, e um pull de teste funciona.
@@ -124,8 +174,19 @@ oc --context hub apply -f bootstrap/hub/01-argocd-rbac.yaml
 ### 3. Storage do Quay (só se `quay.enabled: true`)
 
 O Quay precisa de *object storage*. No ARO HCP não há ODF/NooBaa, então ele usa um container do
-**Azure Blob**. O script cria a storage account no RG do cluster e grava, direto no cluster, o
-Secret `quay-config-bundle` com o `config.yaml` (a chave da conta não passa pelo Git):
+**Azure Blob**.
+
+**Por que é um script, e não o Argo CD:** ele cria um recurso no **Azure** (fora do cluster) e
+precisa gravar a **chave da storage account**, que não pode ir para o Git. O que ele faz:
+
+1. cria a storage account `stquay<cluster>` no RG do cluster (Standard_LRS, TLS 1.2, sem acesso
+   público a blobs) e o container `quay`;
+2. lê a chave da conta e monta o `config.yaml` do Quay (storage `AzureStorage`, superusuário
+   `quayadmin`);
+3. grava o Secret `quay-config-bundle` em `quay-enterprise`, direto no cluster, sem arquivo em disco.
+
+É idempotente: rodar de novo só reescreve o Secret (útil depois de girar a chave da conta). O
+QuayRegistry fica em `ConfigInvalid` até o Secret existir e sobe sozinho em seguida.
 
 ```bash
 ./bootstrap/hub/scripts/quay-storage-azure.sh --dry-run
@@ -165,7 +226,7 @@ oc --context hub get applications.argoproj.io -n openshift-gitops
 | `hub-gitops` | `Synced` / `Healthy` | 1 min |
 | `hub-pipelines` | `oc get tektonconfig config` → `Ready=True` | 5 min |
 | `hub-acm` | `oc get mch -n open-cluster-management` → `Running` | 10-15 min |
-| `hub-acs` | `oc get central -n stackrox` → `Deployed`; `oc get pods -n stackrox` com `sensor` e `collector` Running | 10-15 min |
+| `hub-acs` | `oc get central,securedcluster -n stackrox` → `AVAILABLE True` | 10-15 min |
 | `hub-quay` | `oc get quayregistry -n quay-enterprise` → `Available=True` | 10 min |
 
 Os CRs (MultiClusterHub, Central, QuayRegistry) só existem depois que o operador instala os CRDs. Nas
@@ -193,7 +254,7 @@ Tudo que no OpenShift comum usa "Log in with OpenShift" precisa de outro caminho
 | OpenShift (com ACM e Pipelines como plugins) | `https://console-openshift-console.apps.<domínio>` | Usuário do Entra ID (cap. 6 do README do ARO HCP) |
 | Argo CD | `oc get route openshift-gitops-server -n openshift-gitops` | Usuário `admin`, senha: `oc extract secret/openshift-gitops-cluster -n openshift-gitops --to=-` |
 | ACS | `oc get route central -n stackrox` | Usuário `admin`, senha: `oc extract secret/central-htpasswd -n stackrox --keys=password --to=-` |
-| Quay | `oc get route registry-quay -n quay-enterprise` | Crie o usuário `quayadmin` em **Create Account** (ele é superusuário pelo `config.yaml`) |
+| Quay | `oc get route registry-quay -n quay-enterprise` | Crie o usuário `quayadmin` em **Create Account** (ele é superusuário pelo `config.yaml`). **Faça logo que o Quay subir:** até lá, qualquer um com acesso à rota pode criar essa conta. |
 
 O botão "Log in via OpenShift" do Argo CD e o login "OpenShift" do ACS **não funcionam** neste
 cluster. O próximo passo natural é ligar os dois ao **Entra ID** por OIDC, com o mesmo modelo de app
@@ -256,7 +317,7 @@ helm template hub-acs charts/hub-acs --set securedCluster.clusterName=hub
 | `hub-pipelines` | Subscription em `openshift-operators` | O operador cria o `TektonConfig` padrão (Pipelines, Triggers, Chains, console plugin, Tasks `git-clone`/`buildah`). |
 | `hub-acm` | Namespace, OperatorGroup (OwnNamespace), Subscription, `MultiClusterHub` | `availabilityConfig: Basic` por padrão. |
 | `hub-acs` | Operador, `Central`, `SecuredCluster` do próprio hub, Job de registro | O Job pede um *cluster registration secret* à API do Central com a senha do admin e o aplica: o hub se registra sem passo manual. |
-| `hub-quay` | Subscription em `openshift-operators`, `QuayRegistry` | `objectstorage` não gerenciado (Azure Blob, passo 3), sem HPA e sem mirror, 1 réplica. |
+| `hub-quay` | Subscription em `openshift-operators`, `QuayRegistry` | `objectstorage` não gerenciado (Azure Blob, passo 3), sem HPA e sem mirror, 1 réplica. Declara o componente `cache`, que o Quay 5.0 acrescenta sozinho. |
 
 Todos usam o mesmo modelo de operador (`templates/_operator.tpl`): waves −3 (namespace), −2
 (OperatorGroup), −1 (Subscription) e ≥ 1 para os CRs.
@@ -271,6 +332,8 @@ Todos usam o mesmo modelo de operador (`templates/_operator.tpl`): waves −3 (n
 | QuayRegistry com `ConfigInvalid` ou pods do Quay reiniciando | Secret `quay-config-bundle` ausente ou storage inacessível | Rodar o passo 3. Conferir que a storage account aceita chave de acesso. |
 | Pods `Pending` com `Insufficient cpu`/`memory` | Hub pequeno para tudo ligado | Mais workers (`NP_REPLICAS` no `aro-hcp.env` e `az aro hcp cluster nodepool update`) ou desligar um componente. |
 | `oc get applications` responde *No resources found* com o ACM instalado | O ACM tem outro CRD `applications` (`app.k8s.io`) | `oc get applications.argoproj.io -n openshift-gitops` |
+| `hub-quay` `OutOfSync`, só o QuayRegistry | O operador acrescentou um componente que o chart não declara (no 5.0: `cache`) | Compare `oc get quayregistry registry -n quay-enterprise -o jsonpath='{.spec.components}'` com o chart e declare o que faltar. |
+| Senha do admin do Argo CD ou do ACS não funciona | Senha copiada com quebra de linha | Use os comandos `oc extract` do passo 6, que imprimem só a senha. |
 | ACS sem o cluster `hub` no console | Job de registro não terminou | `oc logs job/acs-registro-hub -n stackrox` |
 
 ## Depois do hub
