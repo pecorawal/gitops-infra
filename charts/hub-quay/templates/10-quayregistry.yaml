@@ -25,6 +25,9 @@ spec:
     - {kind: postgres, managed: true}
     - {kind: clairpostgres, managed: true}
     - {kind: redis, managed: true}
+    # Quay 5.0: o operador acrescenta este componente sozinho. Declarado aqui para
+    # o Argo CD não ver diferença (OutOfSync) nem brigar com o operador.
+    - {kind: cache, managed: true}
     - {kind: route, managed: true}
     - {kind: tls, managed: true}
     - {kind: monitoring, managed: true}
