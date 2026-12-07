@@ -152,11 +152,27 @@ JQ
 # sobre "location" (notIn/in/equals/notEquals), resolvendo [parameters('x')] pela
 # atribuição ou pelo default. Melhor esforço: ignora policy sets (initiatives) e as
 # definições que a conta não consegue ler. Retorna 1 se alguma nega a região.
+# A extensão 'aro' do az (az aro hcp cluster create, 1.0.13+) sempre envia
+# etcd.dataEncryption = CustomerManaged/KMS: com KMS_ENABLED=false a API recusa a
+# criação ("a user-assigned identity for the kms control plane operator is required").
+exigir_kms_pela_cli() {
+  [[ "${KMS_ENABLED:-}" == "true" ]] && return 0
+  erro "KMS_ENABLED=$KMS_ENABLED, mas o 'az aro hcp cluster create' atual exige KMS (chave do cliente)."
+  erro "A extensão 'aro' $(az extension show -n aro --query version -o tsv 2>/dev/null) força keyManagementMode=CustomerManaged."
+  morre "ponha KMS_ENABLED=\"true\" (e KEYVAULT_NAME/KMS_KEY_NAME) no aro-hcp.env e rode prereqs-azure.sh de novo. Ver README 3.5"
+}
+
 checar_policy_regiao() {
   local loc=${1,,} sub=$2 atrib linha nome def_id params def r=0 lidas=0 ilegiveis=0
+  local errf; errf=$(mktemp)
+  # stdout e stderr separados: aviso do az (ou o trace do bash -x) no meio do JSON quebrava o jq
   if ! atrib=$(az rest --method get -o json \
-      --url "https://management.azure.com/subscriptions/$sub/providers/Microsoft.Authorization/policyAssignments?\$filter=atScope()&api-version=2023-04-01" 2>&1); then
-    aviso "não consegui listar as Azure Policies: ${atrib%%$'\n'*}"; return 0
+      --url "https://management.azure.com/subscriptions/$sub/providers/Microsoft.Authorization/policyAssignments?\$filter=atScope()&api-version=2023-04-01" 2>"$errf"); then
+    aviso "não consegui listar as Azure Policies: $(head -1 "$errf")"; rm -f "$errf"; return 0
+  fi
+  rm -f "$errf"
+  if ! jq -e '.value | type == "array"' >/dev/null 2>&1 <<<"$atrib"; then
+    aviso "resposta das Azure Policies ilegível: verificação de região NÃO feita"; return 0
   fi
   while IFS=$'\t' read -r nome def_id params; do
     [[ "$def_id" == */policyDefinitions/* ]] || continue        # initiatives ficam de fora

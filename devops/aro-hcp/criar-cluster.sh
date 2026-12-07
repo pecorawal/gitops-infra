@@ -142,6 +142,7 @@ preparar() {
   done
   for s in "${CP_OPERADORES[@]}"; do v=$(var_mi CP "$s"); [[ -n "${!v:-}" && "${!v}" != "<"* ]] || faltam+=("$v"); done
   for s in "${DP_OPERADORES[@]}"; do v=$(var_mi DP "$s"); [[ -n "${!v:-}" && "${!v}" != "<"* ]] || faltam+=("$v"); done
+  exigir_kms_pela_cli
   if [[ "$KMS_ENABLED" == "true" ]]; then
     for v in KEYVAULT_NAME KMS_KEY_NAME KMS_KEY_VERSION; do
       [[ -n "${!v:-}" && "${!v}" != "<"* ]] || faltam+=("$v")

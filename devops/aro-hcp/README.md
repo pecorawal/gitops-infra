@@ -119,7 +119,7 @@ No caminho A, os scripts e os comandos leem dele. No caminho B, são os **nomes 
 | `CUSTOMER_VNET_SUBNET1`, `WORKER_SUBNET_CIDR` | `snet-workers`, `10.0.0.0/24` | idem | Subnet dos workers. |
 | `CUSTOMER_VNET_INTEGRATION_SUBNET_NAME`, `INTEGRATION_SUBNET_CIDR` | `snet-integration`, `10.0.1.0/24` | idem | Subnet de integração, delegada ao ARO HCP (mín. `/28`). |
 | `CUSTOMER_NSG` | `nsg-${CLUSTER_NAME}` | `nsg-hub-aro-hcp-rp` | NSG associado às duas subnets. |
-| `KMS_ENABLED` | `true` | — | **Opcional.** Criptografia do etcd com chave do cliente (Key Vault). Ver [3.5](#35-key-vault-e-chave-do-etcd-opcional-kms_enabledtrue). |
+| `KMS_ENABLED` | `true` | — | **Use `true`.** Criptografia do etcd com chave do cliente (Key Vault); o `az aro hcp cluster create` atual exige. Ver [3.5](#35-key-vault-e-chave-do-etcd-kms_enabledtrue). |
 | `KEYVAULT_NAME`, `KMS_KEY_NAME` | `kv-${CLUSTER_NAME}`, `etcd-kms-key` | `kv-hub-aro-hcp-rp`, `etcd-kms-key` | Nome do Key Vault (**global no Azure**, 3-24 caracteres) e da chave. |
 | `CLUSTER_VERSION`, `CHANNEL_GROUP` | `4.22`, `stable` | — | Versão X.Y do control plane. |
 | `NP_NAME`, `NP_VM_SIZE`, `NP_REPLICAS` | `workers`, `Standard_D8s_v6`, `3` | — | Node pool. A quota é calculada a partir destes valores. |
@@ -185,30 +185,36 @@ São 13 user-assigned identities, com o nome `${CLUSTER_NAME}-<sufixo>`
 | Data plane (3) | `dp-disk-csi-driver`, `dp-file-csi-driver`, `dp-image-registry` |
 | Serviço (1) | `service-managed-identity` |
 
-### 3.5 Key Vault e chave do etcd (opcional, `KMS_ENABLED=true`)
+### 3.5 Key Vault e chave do etcd (`KMS_ENABLED=true`)
 
-**É opcional.** O cluster é criado e funciona igual com `KMS_ENABLED="false"`. O que muda é **quem
-controla a chave** que cifra o etcd, onde ficam os Secrets, ConfigMaps e demais objetos do Kubernetes:
+**Na prática é obrigatório.** A API do ARO HCP aceita dois modos de cifrar o etcd, mas o
+`az aro hcp cluster create` (extensão `aro` 1.0.13 e 1.0.14) **sempre** envia o modo com chave do
+cliente (`CustomerManaged` / `KMS`). Com `KMS_ENABLED="false"`, a criação é recusada:
 
-| | `false`: chave da plataforma | `true`: chave do cliente (KMS) |
+```text
+(InvalidRequestContent) Invalid value: "": must be specified when `encryptionType` is "KMS"
+(InvalidRequestContent) Required value: a user-assigned identity for the "kms" control plane operator
+is required when properties.etcd.dataEncryption.keyManagementMode is CustomerManaged
+```
+
+Por isso os scripts param logo no início (`prereqs-azure.sh` e `criar-cluster.sh`) quando
+`KMS_ENABLED` não é `true`, antes de criar qualquer recurso. O modo com chave da plataforma ficaria
+disponível só criando o cluster direto pela API REST (`az rest --method put`), caminho que este guia
+não cobre nem testou.
+
+O que muda entre os dois modos, para quando a CLI voltar a oferecer a escolha:
+
+| | Chave da plataforma (`PlatformManaged`) | Chave do cliente (KMS, `CustomerManaged`) |
 |---|---|---|
-| etcd cifrado? | **Sim**, com chave gerenciada pela Microsoft (`keyManagementMode: PlatformManaged`) | **Sim**, por *envelope encryption* com uma chave RSA **no seu Key Vault** (`CustomerManaged`) |
+| etcd cifrado? | **Sim**, com chave gerenciada pela Microsoft | **Sim**, por *envelope encryption* com uma chave RSA **no seu Key Vault** |
 | Quem controla a chave | A Microsoft | Você: rotação, desativação e revogação |
 | Auditoria do uso da chave | Não | Sim, nos logs do Key Vault |
 | O que acrescenta | Nada | Key Vault, chave RSA, a identidade `cp-kms` e o papel dela |
 | Risco | Nenhum a mais | Se a chave for desativada ou apagada, ou o cluster perder o acesso ao vault (papel removido, firewall), o API server não decifra o etcd e **o cluster para** |
 
-**Quando usar `true`:** quando a política de segurança ou a norma exige chave gerenciada pelo cliente
-(CMK/BYOK), comum em banco, governo e saúde. Ou quando é preciso conseguir revogar o acesso aos dados do
-cluster desativando a chave. **Quando usar `false`:** laboratório, demo e ambientes sem essa exigência.
-É menos coisa para manter e não há como derrubar o cluster mexendo no Key Vault.
-
-O cluster-raiz deste guia usa `true` para mostrar o caminho completo.
-
-> **Decida antes de criar o cluster.** O modo vai no `az aro hcp cluster create` (`--kms-vault-name` e
-> `--kms-active-key`, só quando `true`). Este guia não cobre trocar de modo num cluster que já existe.
-> Com `true` em produção, proteja a chave: não apague o Key Vault nem a chave, e não tire o papel do
-> `cp-kms`.
+> **Proteja a chave.** Não apague o Key Vault nem a chave, e não tire o papel do `cp-kms`. O nome do
+> Key Vault é único no Azure inteiro e, depois de apagado, fica reservado pelo *soft-delete* (até 90
+> dias): para recriar o ambiente, use outro nome ou faça o *purge*.
 
 Com `true`, precisa existir:
 
@@ -219,8 +225,7 @@ Com `true`, precisa existir:
 - O nome do vault é global. Um vault apagado há pouco fica em *soft-delete* e prende o nome até ser
   purgado.
 
-Com `false`: o `prereqs-azure.sh` pula a etapa `kms`, cria 12 identidades (sem `cp-kms`) e 26 papéis.
-No caminho comando a comando e no portal, pule A.5.5 e B.3.5 e as linhas de `cp-kms`.
+Com `false`, os scripts param na verificação inicial, antes de criar qualquer recurso (ver acima).
 
 ### 3.6 Papéis
 

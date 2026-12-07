@@ -117,6 +117,7 @@ verificar() {
   titulo "Verificação"
   FALHAS=0
   command -v jq >/dev/null || morre "jq não encontrado"
+  exigir_kms_pela_cli       # antes de criar qualquer recurso: sem KMS a criação do cluster falha no fim
   if existe az aro hcp --help; then ok "comando 'az aro hcp' disponível"
   else aviso "'az aro hcp' indisponível neste az: necessário só para criar o cluster"; fi
 
