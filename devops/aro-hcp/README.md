@@ -1015,6 +1015,25 @@ echo "callback do console: ${CONSOLE_URL}/auth/callback"
 O `CONSOLE_URL` só existe depois que o cluster foi criado (passo 2). Ele muda se o cluster for
 recriado, e a redirect URI precisa acompanhar.
 
+Rode os blocos do capítulo 6 **a partir da raiz do repositório** e **no mesmo terminal**: as variáveis
+não são gravadas em arquivo. Se o `source` reclamar de `No such file`, você está fora da raiz e as
+variáveis ficam vazias (sintoma: `-c: Invalid format: ''` no `external-auth create`). Em terminal
+novo, repita esta 6.1 e recarregue `CLIENT_ID`/`CLIENT_SECRET` (6.2.A, passo final, ou 6.2.B, passo 5).
+
+De onde vem cada variável usada no capítulo:
+
+| Variável | Modelo A (PaaS cria o app) | Modelo B (nuvem cria o app) | Usada em |
+|---|---|---|---|
+| `CLUSTER_NAME`, `CUSTOMER_RG_NAME` | `aro-hcp.env` | `aro-hcp.env` | 6.1, 6.3 |
+| `CONSOLE_URL`, `API_URL` | 6.1 (`az aro hcp cluster show`) | 6.1, pela equipe de PaaS, **antes** do pedido | 6.2, 6.7 |
+| `CALLBACK_PORT` | 6.1 (escolha sua, padrão 8000) | 6.1; vai no pedido como `http://localhost:<porta>` | 6.2, 6.7 |
+| `TENANT_ID`, `ISSUER_URL` | 6.1 (`az account show`) | 6.1, e conferido com o *Directory (tenant) ID* devolvido | 6.3, 6.7 |
+| `CLIENT_ID` | 6.2.A (`az ad app create`) | devolvido pela equipe de nuvem (6.2.B, passo 5) | 6.3, 6.6, 6.7 |
+| `CLIENT_SECRET` | 6.2.A (`az ad app credential reset`) | devolvido pela equipe de nuvem (6.2.B, passo 5) | 6.4, 6.7 |
+
+Ou seja: no modelo B, **as URLs nascem do lado da equipe de PaaS** (6.1, logo depois do cluster
+criado) e seguem no pedido; o que volta da equipe de nuvem são só os IDs e o secret.
+
 ### 6.2 App registration no Entra ID
 
 O que o app precisa ter, nos dois modelos:
@@ -1116,13 +1135,16 @@ Ou pelo terminal, os mesmos comandos da 6.2.A com as URLs do pedido.
 > O *Secret ID* que aparece ao lado do valor **não** é o secret. Com ele o login falha com
 > `AADSTS7000215: Invalid client secret provided`.
 
-**5. A equipe de PaaS carrega os dados e segue para a 6.3:**
+**5. A equipe de PaaS carrega os dados e segue para a 6.3.** O pedido pode levar dias: o terminal
+da 6.1 provavelmente já foi fechado. Repita a 6.1 (ela recria `CONSOLE_URL`, `API_URL`,
+`CALLBACK_PORT` e `ISSUER_URL`) e então:
 
 ```bash
-TENANT_ID=<directory-tenant-id>
 CLIENT_ID=<application-client-id>
 read -rsp "client secret: " CLIENT_SECRET; echo      # não fica no histórico do shell
-ISSUER_URL="https://login.microsoftonline.com/${TENANT_ID}/v2.0"
+
+# o tenant devolvido tem de ser o mesmo da subscription; se não for, o ISSUER_URL usa o devolvido
+[[ "$TENANT_ID" == "<directory-tenant-id>" ]] || echo "ATENÇÃO: tenant diferente do da subscription"
 ```
 
 ### 6.3 External auth no cluster
@@ -1197,6 +1219,29 @@ O claim `groups` traz o **object ID** do grupo, não o nome. Em tenants grandes,
 
 ### 6.7 Login pelo `oc`
 
+Quem está no terminal da 6.1 já tem todas as variáveis. Quem faz o login normalmente **não** está: é
+outra pessoa, ou outro dia, e muitas vezes sem acesso à subscription (sem `az`). Para essa pessoa a
+equipe de PaaS entrega os valores abaixo (o secret por canal seguro, nunca em chat ou e-mail). Para
+gerar a lista, no terminal da 6.1:
+
+```bash
+printf 'API_URL=%s\nISSUER_URL=%s\nCLIENT_ID=%s\nCALLBACK_PORT=%s\n' \
+  "$API_URL" "$ISSUER_URL" "$CLIENT_ID" "$CALLBACK_PORT"
+# sem o terminal da 6.1: API_URL=$(oc --context hub whoami --show-server)
+```
+
+Quem vai logar carrega os valores recebidos:
+
+```bash
+API_URL=https://api.<domínio>:443
+ISSUER_URL=https://login.microsoftonline.com/<directory-tenant-id>/v2.0
+CLIENT_ID=<application-client-id>
+CALLBACK_PORT=8000                                    # tem de estar cadastrada como redirect URI
+read -rsp "client secret: " CLIENT_SECRET; echo
+```
+
+E faz o login:
+
 ```bash
 oc login "$API_URL" \
   --exec-plugin=oc-oidc \
@@ -1260,6 +1305,14 @@ sozinho.
 | Node pool eterno em `Provisioning`; `RequestDisallowedByPolicy` no RG `arohcp-…` | Azure Policy do management group nega VMs na região | Trocar de região, ou pedir exceção aos administradores do pool. Recriar tudo (região é imutável). |
 | `quota … 10 vCPUs livres, precisa 24` | Quota da família ou regional | Pedir aumento (Portal → Quotas), ou trocar `NP_VM_SIZE`/região. |
 | Console: *Application is not available* / 503 | Autenticação externa sem client do console | [Capítulo 6](#6-integração-com-o-microsoft-entra-id). |
+| `clusterversion`: `Unable to apply 4.x: the cluster operator console is not available` (`RouteHealthAvailable … 503`) logo após criar o cluster | Esperado: sem autenticação externa o console não é instalado | Fazer o [capítulo 6](#6-integração-com-o-microsoft-entra-id). Some sozinho ao final da 6.4. |
+| Console continua 503 com o `external-auth` em `Succeeded`; em `openshift-console` só existe o deployment `downloads` | Falta o Secret do client do console em `openshift-config` | [6.4](#64-secret-do-console-no-cluster). Em 1 a 3 min o deployment `console` aparece. |
+| `external-auth create`: `-c: Invalid format: '' does not fully match regular expression …` | `CLUSTER_NAME` vazio (terminal novo, ou `source` fora da raiz do repositório). Em geral `CLIENT_ID`/`ISSUER_URL` também estão vazios | Refazer a [6.1](#61-variáveis) a partir da raiz e conferir as variáveis antes do `create`. |
+| Login: `AADSTS50011: The redirect URI 'http://localhost:<porta>' … does not match` | A porta do `--callback-port` (ou a URL do console) não está nas redirect URIs do app. Também acontece quando o `CLIENT_ID` é de **outro app** (reaproveitado de outro ambiente) | Conferir com `az ad app show --id "$CLIENT_ID" --query web.redirectUris`. Se o app não é o do cluster, criar um dedicado (6.2) e refazer 6.3 (`external-auth delete` + `create`) e 6.4 (`oc set data secret/…`). Se só falta a porta, incluí-la (6.7). Propagação: 1 a 2 min. |
+| Login: `AADSTS7000215: Invalid client secret provided` | Usado o *Secret ID* em vez do valor, ou secret de outro app | Gerar um secret novo (6.8) e atualizar o Secret do console e o `--client-secret`. |
+| `oc get co authentication`: `NotFound` | Esperado com OIDC externo: o OAuth interno do OpenShift é desligado | Nada a fazer. |
+| `criar-cluster.sh`/`prereqs-azure.sh`: `KMS_ENABLED=false, mas o 'az aro hcp cluster create' atual exige KMS`. Sem a checagem, o Azure responde `must be specified when encryptionType is KMS` / `a user-assigned identity for the kms control plane operator is required` | A extensão `aro` da CLI força `keyManagementMode=CustomerManaged` | `KMS_ENABLED="true"` no `aro-hcp.env` e rodar `prereqs-azure.sh` de novo ([3.5](#35-key-vault-e-chave-do-etcd-kms_enabledtrue)). |
+| `resposta das Azure Policies ilegível: verificação de região NÃO feita` | A leitura das policies falhou (permissão ou erro transitório) | A criação segue, mas sem a garantia da região: confira à mão as policies de `allowedLocations` do management group. |
 | `oc login`: `bind: address already in use` | Porta do callback ocupada | [6.7](#67-login-pelo-oc). |
 | `oc`: `Forbidden` depois do login | Usuário sem papel | [6.5](#65-permissões-rbac). |
 | `Unauthorized` com o contexto `hub` | Credencial admin expirou (24 h) | `./devops/aro-hcp/criar-cluster.sh acesso`. |
