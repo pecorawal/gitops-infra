@@ -1,0 +1,54 @@
+{{- /*
+  Uma Application por operador ligado em .Values.operadores.
+  O chart de cada operador (plataforma/operadores/<nome>) recebe só o bloco
+  "catalogo" (canal estável); o resto vem do values.yaml dele, que manda.
+*/ -}}
+{{- $g := .Values.global }}
+{{- range $nome, $c := .Values.operadores }}
+{{- if $c.enabled }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $g.prefixo }}-{{ $nome }}
+  namespace: {{ $g.argoNamespace }}
+  labels:
+    app.kubernetes.io/part-of: plataforma-raiz
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $c.syncWave | default "0" | quote }}
+  {{- /* o gitops nunca leva o finalizer: apagá-lo derrubaria o próprio Argo CD */}}
+  {{- if and $g.uninstallOnDisable (ne $nome "gitops") }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  {{- end }}
+spec:
+  project: {{ $g.project }}
+  source:
+    repoURL: {{ $g.repoURL }}
+    targetRevision: {{ $g.targetRevision }}
+    path: {{ $g.caminhoOperadores }}/{{ $nome }}
+    helm:
+      releaseName: {{ $g.prefixo }}-{{ $nome }}
+      valuesObject:
+        catalogo:
+          canal: {{ required (printf "operadores.%s.canal é obrigatório" $nome) $c.canal | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $g.argoNamespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Os CRs (MultiClusterHub, Central, QuayRegistry…) só existem depois que o
+      # operador instala os CRDs: sem isto o primeiro sync falha no dry-run.
+      - SkipDryRunOnMissingResource=true
+      - ServerSideApply=true
+    retry:
+      limit: 30
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
+{{- end }}
+{{- end }}

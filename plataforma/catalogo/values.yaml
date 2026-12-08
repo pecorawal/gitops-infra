@@ -1,0 +1,77 @@
+# ---------------------------------------------------------------------------
+#  CATÁLOGO DE OPERADORES DO CLUSTER-RAIZ
+# ---------------------------------------------------------------------------
+#  Um cluster-raiz é qualquer cluster que recebe ao menos o OpenShift GitOps.
+#  Depois do GitOps, este arquivo decide o que mais sobe:
+#
+#    enabled  true/false   o operador sobe ou não (uma Application por operador ligado)
+#    canal    versão ESTÁVEL do operador (canal do OLM) usada como padrão
+#    syncWave ordem de sincronização entre as Applications
+#
+#  Tudo o que é próprio de cada operador (instâncias, recursos, customizações e
+#  uma versão diferente para laboratório) fica no values.yaml do chart dele, em
+#  plataforma/operadores/<operador>/values.yaml. Lá, operator.channel preenchido
+#  SOBREPÕE o canal deste catálogo; vazio, vale o canal daqui.
+#
+#  Canais: os mais novos que o catálogo do OpenShift 4.22 oferecia em dez/2026.
+#  Para conferir ou subir de versão:
+#    oc get packagemanifest <pacote> -n openshift-marketplace \
+#      -o jsonpath='{range .status.channels[*]}{.name}{"\t"}{.currentCSV}{"\n"}{end}'
+# ---------------------------------------------------------------------------
+
+global:
+  repoURL: https://github.com/pecorawal/gitops-infra.git
+  targetRevision: devops
+  project: default
+  argoNamespace: openshift-gitops
+  # Prefixo do nome das Applications: <prefixo>-<operador> (ex.: hub-acm).
+  prefixo: hub
+  # Onde ficam os charts dos operadores, a partir da raiz do repositório.
+  caminhoOperadores: plataforma/operadores
+  # false: desligar um operador remove a Application, mas deixa o operador e o
+  #        que ele criou no cluster. Desinstalação é manual (plataforma/README.md).
+  # true:  desligar também apaga, pelo Argo CD, tudo o que o operador criou.
+  #        Nunca vale para o gitops (apagaria o próprio Argo CD).
+  uninstallOnDisable: false
+
+operadores:
+  # OpenShift GitOps (o próprio Argo CD). Instalado à mão em
+  # plataforma/bootstrap/00-gitops-operator.yaml; daqui em diante a Subscription
+  # é mantida pelo Git. Não desligue.
+  gitops:
+    enabled: true
+    canal: gitops-1.22            # openshift-gitops-operator.v1.22.x
+    syncWave: "0"
+
+  # OpenShift Pipelines (Tekton).
+  pipelines:
+    enabled: true
+    canal: pipelines-1.24         # openshift-pipelines-operator-rh.v1.24.x
+    syncWave: "1"
+
+  # Red Hat Advanced Cluster Management (inclui o multicluster engine).
+  acm:
+    enabled: true
+    canal: release-5.0            # advanced-cluster-management.v5.0.x
+    syncWave: "1"
+
+  # Red Hat Advanced Cluster Security: Central + o próprio cluster protegido.
+  acs:
+    enabled: true
+    canal: rhacs-5.0              # rhacs-operator.v5.0.x
+    syncWave: "2"
+
+  # Red Hat Quay. ANTES de ligar: plataforma/bootstrap/scripts/quay-storage-azure.sh
+  # (cria a storage account e o Secret quay-config-bundle).
+  quay:
+    enabled: true
+    canal: stable-5.0             # quay-operator.v5.0.x
+    syncWave: "2"
+
+  # External Secrets Operator for Red Hat OpenShift: secrets vindos de cofres
+  # externos (Azure Key Vault, Vault, AWS…). Sobe só o operador e a instância;
+  # SecretStores/ExternalSecrets são dos times (ver o README do chart).
+  eso:
+    enabled: false
+    canal: stable-v1              # external-secrets-operator.v1.x
+    syncWave: "1"

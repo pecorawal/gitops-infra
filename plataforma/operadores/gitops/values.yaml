@@ -1,0 +1,12 @@
+operator:
+  name: openshift-gitops-operator
+  namespace: openshift-gitops-operator
+  createNamespace: true
+  operatorGroup: all
+  # Versão: vazio = canal estável do catálogo (plataforma/catalogo/values.yaml).
+  # Para um laboratório com outra versão, preencha e, se quiser fixar a versão
+  # exata, use startingCSV + installPlanApproval: Manual. Ex.:
+  #   channel: gitops-1.21
+  #   startingCSV: openshift-gitops-operator.v1.21.0
+  #   installPlanApproval: Manual
+  channel: ""

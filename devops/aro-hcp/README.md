@@ -34,7 +34,7 @@ obriga, e isso vem marcado com **⚠ Troca obrigatória**.
 | 3. Node pool (workers) | `./devops/aro-hcp/criar-cluster.sh nodepool` | ⚠ terminal ou Cloud Shell | ~10 min |
 | 4. Acesso admin (contexto `hub`) | `./devops/aro-hcp/criar-cluster.sh acesso` | ⚠ terminal ou Cloud Shell | 1 min |
 | 5. Integração com o Entra ID | [capítulo 6](#6-integração-com-o-microsoft-entra-id) | [capítulo 6](#6-integração-com-o-microsoft-entra-id) | 10 min |
-| 6. GitOps, Pipelines, ACM, ACS, Quay | [`bootstrap/hub/README.md`](../../bootstrap/hub/README.md) | ⚠ terminal ou Cloud Shell | 30-40 min |
+| 6. GitOps, Pipelines, ACM, ACS, Quay | [`plataforma/README.md`](../../plataforma/README.md) | ⚠ terminal ou Cloud Shell | 30-40 min |
 
 Os passos 2 a 4 rodam juntos com `./devops/aro-hcp/criar-cluster.sh` (etapa `tudo`). Neste guia eles
 existem só pelo terminal, por isso quem veio pelo portal termina o passo 1 com uma troca obrigatória
@@ -1314,6 +1314,8 @@ sozinho.
 | `criar-cluster.sh`/`prereqs-azure.sh`: `KMS_ENABLED=false, mas o 'az aro hcp cluster create' atual exige KMS`. Sem a checagem, o Azure responde `must be specified when encryptionType is KMS` / `a user-assigned identity for the kms control plane operator is required` | A extensão `aro` da CLI força `keyManagementMode=CustomerManaged` | `KMS_ENABLED="true"` no `aro-hcp.env` e rodar `prereqs-azure.sh` de novo ([3.5](#35-key-vault-e-chave-do-etcd-kms_enabledtrue)). |
 | `resposta das Azure Policies ilegível: verificação de região NÃO feita` | A leitura das policies falhou (permissão ou erro transitório) | A criação segue, mas sem a garantia da região: confira à mão as policies de `allowedLocations` do management group. |
 | `oc login`: `bind: address already in use` | Porta do callback ocupada | [6.7](#67-login-pelo-oc). |
+| `oc login -u <usuário>`: `couldn't get …/.well-known/oauth-authorization-server: unexpected response status 404` | Com login externo (Entra ID) não existe o OAuth interno do OpenShift: usuário e senha não funcionam no `oc` | Usar o exec plugin: `oc login --exec-plugin=oc-oidc …` ([6.7](#67-login-pelo-oc)). |
+| Navegador: *This site can't be reached* em `localhost:<porta>` depois de logar no Entra ID | O `oc login` foi interrompido antes do callback, ou o navegador resolveu `localhost` para IPv6 (`::1`) e o `oc` escuta só em `127.0.0.1` | Deixe o `oc login` rodando até concluir. Se persistir, troque `localhost` por `127.0.0.1` na URL da barra de endereços e recarregue. |
 | `oc`: `Forbidden` depois do login | Usuário sem papel | [6.5](#65-permissões-rbac). |
 | `Unauthorized` com o contexto `hub` | Credencial admin expirou (24 h) | `./devops/aro-hcp/criar-cluster.sh acesso`. |
 | `.saida/<cluster>.env é de X, mas … pede Y` | Região trocada sem refazer os pré-requisitos | Apagar o ambiente antigo (seção 8) e rodar `prereqs-azure.sh`. |

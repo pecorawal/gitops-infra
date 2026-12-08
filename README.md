@@ -54,6 +54,19 @@ garantida pelo ACM e os 8 KPIs de segurança do Scorecard DevSecOps coletados ao
 com rollout por fase (Inform → enforce em build → deploy → runtime), KPIs antes × depois e um
 [guia de demonstração](seguranca/acs/policies/minimas/docs/guia-demonstracao.md) por fase.
 
+## Plataforma do cluster-raiz — operadores padrão via Argo CD
+
+Todo cluster que recebe o OpenShift GitOps (o cluster-raiz) sobe os demais operadores como
+Applications do Argo CD, escolhidos por `true`/`false` num catálogo com a versão estável de cada um.
+
+| Diretório | Papel |
+|---|---|
+| `plataforma/bootstrap/` | o que é manual: operador do GitOps, RBAC do Argo CD e a Application raiz |
+| `plataforma/catalogo/` | **liga/desliga e canal estável** de GitOps, Pipelines, ACM, ACS, Quay e ESO |
+| `plataforma/operadores/<operador>/` | um chart por operador: instâncias, customizações e versão de laboratório (sobrepõe o catálogo) |
+
+📖 **[`plataforma/`](plataforma/README.md)**
+
 ## Branch `devops` — esteira Pipelines + esteira GitOps com dois clusters
 
 OpenShift Pipelines no hub testa, constrói e publica a imagem no Quay do cluster gerenciado; o Argo CD do hub,

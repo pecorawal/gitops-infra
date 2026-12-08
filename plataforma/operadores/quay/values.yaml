@@ -1,0 +1,25 @@
+operator:
+  name: quay-operator
+  namespace: openshift-operators   # já existe, com OperatorGroup global
+  createNamespace: false
+  operatorGroup: none
+  # Versão: vazio = canal estável do catálogo (plataforma/catalogo/values.yaml).
+  # Para um laboratório com outra versão, preencha e, se quiser fixar a versão
+  # exata, use startingCSV + installPlanApproval: Manual. Ex.:
+  #   channel: stable-3.16
+  #   startingCSV: quay-operator.v3.16.0
+  #   installPlanApproval: Manual
+  channel: ""
+
+namespace: quay-enterprise
+registry:
+  name: registry
+  # Secret com o config.yaml do Quay: storage no Azure Blob, superusuário etc.
+  # NÃO vem do Git (tem a chave da storage account). É criado por
+  # plataforma/bootstrap/scripts/quay-storage-azure.sh antes de ligar o componente.
+  configBundleSecret: quay-config-bundle
+  # 1 réplica e requests menores: hub de 3 workers. Produção: apague "overrides".
+  replicas: 1
+  resources:
+    quay:  {requests: {cpu: 500m, memory: 2Gi}, limits: {cpu: "2", memory: 8Gi}}
+    clair: {requests: {cpu: 250m, memory: 1Gi}, limits: {cpu: "2", memory: 4Gi}}

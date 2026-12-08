@@ -1,0 +1,31 @@
+operator:
+  name: openshift-external-secrets-operator
+  namespace: external-secrets-operator
+  createNamespace: true
+  operatorGroup: all            # o ESO atende a todos os namespaces
+  # Versão: vazio = canal estável do catálogo (plataforma/catalogo/values.yaml).
+  # Para um laboratório com outra versão, preencha e, se quiser fixar a versão
+  # exata, use startingCSV + installPlanApproval: Manual (confira o nome da CSV com
+  # oc get packagemanifest openshift-external-secrets-operator -n openshift-marketplace).
+  channel: ""
+
+# Instância do ESO: o operador sobe controller, webhook e cert-controller no
+# namespace external-secrets. Nome obrigatório: cluster.
+externalSecretsConfig:
+  # O operador isola os pods do ESO com NetworkPolicy deny-all (só API do cluster e
+  # DNS). Sem uma regra de saída, o controller não alcança o provedor de secrets:
+  # "context deadline exceeded" e store em InvalidProviderConfig. NetworkPolicy não
+  # filtra por nome, então a regra padrão libera HTTPS de saída. Para restringir,
+  # troque por ipBlock das faixas do provedor ou do private endpoint do cofre.
+  # Cada item vira a NetworkPolicy eso-user-<name>.
+  networkPolicies:
+    - name: allow-https-egress-provedores
+      componentName: ExternalSecretsCoreController
+      egress:
+        - ports:
+            - {protocol: TCP, port: 443}
+  # Repassado como está para spec.controllerConfig (além de networkPolicies), ex.:
+  #   certProvider: {certManager: {mode: Enabled, ...}}
+  controllerConfig: {}
+  # Repassado como está para spec.appConfig, ex.: {logLevel: 2}
+  appConfig: {}

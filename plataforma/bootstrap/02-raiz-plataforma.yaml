@@ -1,0 +1,32 @@
+# ---------------------------------------------------------------------------
+#  RAIZ DA PLATAFORMA DO CLUSTER-RAIZ — aplicar uma vez, à mão
+# ---------------------------------------------------------------------------
+#    oc apply -f plataforma/bootstrap/02-raiz-plataforma.yaml
+#
+#  Renderiza plataforma/catalogo (com o values.yaml de lá): uma Application por
+#  operador ligado (hub-gitops, hub-pipelines, hub-acm, hub-acs, hub-quay, hub-eso).
+#  Daqui em diante:
+#    ligar/desligar um operador ou trocar o canal estável  → plataforma/catalogo/values.yaml
+#    instâncias, customizações ou outra versão (laboratório) → plataforma/operadores/<operador>/values.yaml
+#  e commitar.
+# ---------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: plataforma-raiz
+  namespace: openshift-gitops
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pecorawal/gitops-infra.git
+    targetRevision: devops
+    path: plataforma/catalogo
+    helm:
+      releaseName: plataforma-raiz
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: openshift-gitops
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

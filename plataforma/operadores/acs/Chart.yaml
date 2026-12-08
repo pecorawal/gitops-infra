@@ -1,0 +1,5 @@
+apiVersion: v2
+name: acs
+description: "Red Hat Advanced Cluster Security no cluster-raiz: operador, Central e SecuredCluster do próprio cluster-raiz"
+type: application
+version: 0.1.0

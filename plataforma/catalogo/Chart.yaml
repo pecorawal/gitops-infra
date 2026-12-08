@@ -1,0 +1,5 @@
+apiVersion: v2
+name: catalogo-plataforma
+description: "Catálogo de operadores do cluster-raiz: liga/desliga cada operador e define o canal estável. Emite uma Application do Argo CD por operador ligado."
+type: application
+version: 0.2.0

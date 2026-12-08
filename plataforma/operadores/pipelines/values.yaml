@@ -1,0 +1,15 @@
+operator:
+  name: openshift-pipelines-operator-rh
+  namespace: openshift-operators     # já existe, com OperatorGroup global
+  createNamespace: false
+  operatorGroup: none
+  # Versão: vazio = canal estável do catálogo (plataforma/catalogo/values.yaml).
+  # Para um laboratório com outra versão, preencha e, se quiser fixar a versão
+  # exata, use startingCSV + installPlanApproval: Manual. Ex.:
+  #   channel: pipelines-1.23
+  #   startingCSV: openshift-pipelines-operator-rh.v1.23.0
+  #   installPlanApproval: Manual
+  channel: ""
+# O operador cria sozinho o TektonConfig "config" (perfil all): Pipelines, Triggers,
+# Chains, Results, console plugin e as Tasks do resolver de cluster (git-clone, buildah…)
+# em openshift-pipelines. Nada mais a declarar aqui.

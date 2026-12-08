@@ -1,0 +1,21 @@
+operator:
+  name: advanced-cluster-management
+  namespace: open-cluster-management
+  createNamespace: true
+  operatorGroup: own            # o ACM só aceita OwnNamespace
+  # Versão: vazio = canal estável do catálogo (plataforma/catalogo/values.yaml).
+  # Para um laboratório com outra versão, preencha e, se quiser fixar a versão
+  # exata, use startingCSV + installPlanApproval: Manual. Ex.:
+  #   channel: release-2.15
+  #   startingCSV: advanced-cluster-management.v2.15.0
+  #   installPlanApproval: Manual
+  channel: ""
+
+multiClusterHub:
+  name: multiclusterhub
+  # Basic: 1 réplica de cada componente (hub de laboratório/demo, cabe em 3 workers).
+  # High: 2 réplicas (produção).
+  availabilityConfig: Basic
+  # Liga/desliga componentes do MultiClusterHub, ex.:
+  #   overrides: {components: [{name: cluster-backup, enabled: true}]}
+  overrides: {}
