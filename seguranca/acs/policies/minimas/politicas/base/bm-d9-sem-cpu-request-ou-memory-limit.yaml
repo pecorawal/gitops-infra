@@ -1,0 +1,277 @@
+# D9 · DEPLOY · modo-alvo: inform · clone de "No CPU request or memory limit specified" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-d9-sem-cpu-request-ou-memory-limit
+  labels:
+    baseline-minimo/id: d9
+    baseline-minimo/fase: deploy
+    baseline-minimo/modo-alvo: inform
+spec:
+  policyName: BM-D9 - Sem CPU request ou memory limit
+  description: Alert on deployments that have containers without CPU request or memory limit
+  rationale: A container without a specified CPU request may be starved for CPU time, while a container without
+    a specified memory limit may cause the host to become over-provisioned.
+  remediation: Specify CPU request and memory limit for your deployment.
+  categories:
+  - Baseline-Minimo
+  - DevOps Best Practices
+  - Docker CIS
+  lifecycleStages:
+  - DEPLOY
+  severity: MEDIUM_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Container CPU Request
+      booleanOperator: OR
+      values:
+      - value: '0.000000'
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Container Memory Limit
+      booleanOperator: OR
+      values:
+      - value: '0.000000'
+  exclusions:
+  - name: Don't alert on system namespaces
+    deployment:
+      scope:
+        namespace: ^kube.*|^openshift.*|^redhat.*|^istio-system$
+  - name: Don't alert on management-infra namespace
+    deployment:
+      scope:
+        namespace: management-infra
+  - name: Don't alert on deployment application-manager in namespace open-cluster-management-agent-addon
+    deployment:
+      name: application-manager
+      scope:
+        namespace: open-cluster-management-agent-addon
+  - name: Don't alert on deployment cert-policy-controller in namespace open-cluster-management-agent-addon
+    deployment:
+      name: cert-policy-controller
+      scope:
+        namespace: open-cluster-management-agent-addon
+  - name: Don't alert on deployment cluster-manager in namespace multicluster-engine
+    deployment:
+      name: cluster-manager
+      scope:
+        namespace: multicluster-engine
+  - name: Don't alert on deployment cluster-manager-placement-controller in namespace open-cluster-management-hub
+    deployment:
+      name: cluster-manager-placement-controller
+      scope:
+        namespace: open-cluster-management-hub
+  - name: Don't alert on deployment cluster-manager-registration-controller in namespace open-cluster-management-hub
+    deployment:
+      name: cluster-manager-registration-controller
+      scope:
+        namespace: open-cluster-management-hub
+  - name: Don't alert on deployment cluster-manager-registration-webhook in namespace open-cluster-management-hub
+    deployment:
+      name: cluster-manager-registration-webhook
+      scope:
+        namespace: open-cluster-management-hub
+  - name: Don't alert on deployment cluster-manager-work-webhook in namespace open-cluster-management-hub
+    deployment:
+      name: cluster-manager-work-webhook
+      scope:
+        namespace: open-cluster-management-hub
+  - name: Don't alert on deployment cluster-proxy in namespace multicluster-engine
+    deployment:
+      name: cluster-proxy
+      scope:
+        namespace: multicluster-engine
+  - name: Don't alert on deployment cluster-proxy-addon-manager in namespace multicluster-engine
+    deployment:
+      name: cluster-proxy-addon-manager
+      scope:
+        namespace: multicluster-engine
+  - name: Don't alert on deployment cluster-proxy-addon-user in namespace multicluster-engine
+    deployment:
+      name: cluster-proxy-addon-user
+      scope:
+        namespace: multicluster-engine
+  - name: Don't alert on deployment cluster-proxy-proxy-agent in namespace open-cluster-management-agent-addon
+    deployment:
+      name: cluster-proxy-proxy-agent
+      scope:
+        namespace: open-cluster-management-agent-addon
+  - name: Don't alert on deployment cluster-proxy-service-proxy in namespace open-cluster-management-agent-addon
+    deployment:
+      name: cluster-proxy-service-proxy
+      scope:
+        namespace: open-cluster-management-agent-addon
+  - name: Don't alert on deployment config-policy-controller in namespace open-cluster-management-agent-addon
+    deployment:
+      name: config-policy-controller
+      scope:
+        namespace: open-cluster-management-agent-addon
+  - name: Don't alert on deployment console-chart-console-v2 in namespace open-cluster-management
+    deployment:
+      name: console-chart-console-v2
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on deployment console-mce-console in namespace multicluster-engine
+    deployment:
+      name: console-mce-console
+      scope:
+        namespace: multicluster-engine
+  - name: Don't alert on deployment governance-policy-framework in namespace open-cluster-management-agent-addon
+    deployment:
+      name: governance-policy-framework
+      scope:
+        namespace: open-cluster-management-agent-addon
+  - name: Don't alert on deployment grc-policy-addon-controller in namespace open-cluster-management
+    deployment:
+      name: grc-policy-addon-controller
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on deployment grc-policy-propagator in namespace open-cluster-management
+    deployment:
+      name: grc-policy-propagator
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on deployment hive-clustersync in namespace hive
+    deployment:
+      name: hive-clustersync
+      scope:
+        namespace: hive
+  - name: Don't alert on deployment hive-controllers in namespace hive
+    deployment:
+      name: hive-controllers
+      scope:
+        namespace: hive
+  - name: Don't alert on deployment hive-operator in namespace multicluster-engine
+    deployment:
+      name: hive-operator
+      scope:
+        namespace: multicluster-engine
+  - name: Don't alert on deployment hiveadmission in namespace hive
+    deployment:
+      name: hiveadmission
+      scope:
+        namespace: hive
+  - name: Don't alert on deployment iam-policy-controller in namespace open-cluster-management-agent-addon
+    deployment:
+      name: iam-policy-controller
+      scope:
+        namespace: open-cluster-management-agent-addon
+  - name: Don't alert on deployment infrastructure-operator in namespace multicluster-engine
+    deployment:
+      name: infrastructure-operator
+      scope:
+        namespace: multicluster-engine
+  - name: Don't alert on deployment insights-client in namespace open-cluster-management
+    deployment:
+      name: insights-client
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on deployment insights-metrics in namespace open-cluster-management
+    deployment:
+      name: insights-metrics
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on deployment klusterlet-addon-search in namespace open-cluster-management-agent-addon
+    deployment:
+      name: klusterlet-addon-search
+      scope:
+        namespace: open-cluster-management-agent-addon
+  - name: Don't alert on deployment klusterlet-addon-workmgr in namespace open-cluster-management-agent-addon
+    deployment:
+      name: klusterlet-addon-workmgr
+      scope:
+        namespace: open-cluster-management-agent-addon
+  - name: Don't alert on deployment klusterlet-registration-agent in namespace open-cluster-management-agent
+    deployment:
+      name: klusterlet-registration-agent
+      scope:
+        namespace: open-cluster-management-agent
+  - name: Don't alert on deployment klusterlet-work-agent in namespace open-cluster-management-agent
+    deployment:
+      name: klusterlet-work-agent
+      scope:
+        namespace: open-cluster-management-agent
+  - name: Don't alert on deployment ocm-controller in namespace multicluster-engine
+    deployment:
+      name: ocm-controller
+      scope:
+        namespace: multicluster-engine
+  - name: Don't alert on deployment ocm-proxyserver in namespace multicluster-engine
+    deployment:
+      name: ocm-proxyserver
+      scope:
+        namespace: multicluster-engine
+  - name: Don't alert on deployment ocm-webhook in namespace multicluster-engine
+    deployment:
+      name: ocm-webhook
+      scope:
+        namespace: multicluster-engine
+  - name: Don't alert on deployment search-api in namespace open-cluster-management
+    deployment:
+      name: search-api
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on deployment search-collector in namespace open-cluster-management
+    deployment:
+      name: search-collector
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on deployment search-indexer in namespace open-cluster-management
+    deployment:
+      name: search-indexer
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on deployment search-postgres in namespace open-cluster-management
+    deployment:
+      name: search-postgres
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on deployment submariner-addon in namespace open-cluster-management
+    deployment:
+      name: submariner-addon
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on deployment volsync-addon-controller in namespace open-cluster-management
+    deployment:
+      name: volsync-addon-controller
+      scope:
+        namespace: open-cluster-management
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

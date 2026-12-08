@@ -1,0 +1,68 @@
+# B5 · BUILD · modo-alvo: enforce · política custom
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-b5-registry-nao-aprovado
+  labels:
+    baseline-minimo/id: b5
+    baseline-minimo/fase: build
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-B5 - Registry nao aprovado
+  description: Imagem vinda de um registry fora da lista aprovada.
+  rationale: Sem proveniência conhecida não há como garantir de onde veio nem quem publicou a imagem.
+  remediation: Publique a imagem num registry aprovado (ou peça a inclusão do registry na lista).
+  categories:
+  - Baseline-Minimo
+  - Security Best Practices
+  lifecycleStages:
+  - BUILD
+  - DEPLOY
+  severity: HIGH_SEVERITY
+  policySections:
+  - sectionName: Registry fora da lista
+    policyGroups:
+    - fieldName: Image Registry
+      booleanOperator: OR
+      negate: true
+      values:
+      - value: registry.redhat.io|registry.access.redhat.com|quay.io|image-registry.openshift-image-registry.svc:5000
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

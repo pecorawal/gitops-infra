@@ -1,0 +1,96 @@
+# R6a · RUNTIME · modo-alvo: inform · clone de "Kubernetes Actions: Exec into Pod" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-r6a-exec-em-pod
+  labels:
+    baseline-minimo/id: r6a
+    baseline-minimo/fase: runtime
+    baseline-minimo/modo-alvo: inform
+spec:
+  policyName: BM-R6a - Exec em pod
+  description: Alerts when Kubernetes API receives request to execute command in container
+  rationale: '''pods/exec'' is non-standard approach for interacting with containers. Attackers with permissions
+    could execute malicious code and compromise resources within a cluster'
+  remediation: Restrict RBAC access to the 'pods/exec' resource according to the Principle of Least Privilege. Limit
+    such usage only to development, testing or debugging (non-production) activities
+  categories:
+  - Baseline-Minimo
+  - Kubernetes Events
+  lifecycleStages:
+  - RUNTIME
+  eventSource: DEPLOYMENT_EVENT
+  severity: HIGH_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Kubernetes Resource
+      booleanOperator: OR
+      values:
+      - value: PODS_EXEC
+  mitreAttackVectors:
+  - tactic: TA0002
+    techniques:
+    - T1609
+  - tactic: TA0002
+    techniques:
+    - T1059.004
+  exclusions:
+  - name: Don't alert on deployment thanos-querier in namespace openshift-monitoring
+    deployment:
+      name: thanos-querier
+      scope:
+        namespace: openshift-monitoring
+  - name: Don't alert on deployment prometheus-k8s in namespace openshift-monitoring
+    deployment:
+      name: prometheus-k8s
+      scope:
+        namespace: openshift-monitoring
+  - name: Don't alert on deployment ovnkube-node in namespace openshift-ovn-kubernetes
+    deployment:
+      name: ovnkube-node
+      scope:
+        namespace: openshift-ovn-kubernetes
+  - name: Don't alert on deployment etcd-ci-ln-*-master-\d+ in namespace openshift-etcd
+    deployment:
+      name: etcd-ci-ln-.*-master-\d+
+      scope:
+        namespace: openshift-etcd
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

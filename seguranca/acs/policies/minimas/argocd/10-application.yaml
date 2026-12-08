@@ -1,0 +1,27 @@
+# ---------------------------------------------------------------------------
+#  As políticas mínimas entregues pelo Argo CD. Avançar de fase = trocar o
+#  "path" abaixo (1-inform → 2-enforce-build → 3-enforce-deploy →
+#  4-enforce-runtime) num commit revisado. Voltar = reverter o commit.
+#    oc apply -f seguranca/acs/policies/minimas/argocd/10-application.yaml
+#
+#  selfHeal: uma alteração feita à mão no console do ACS numa política BM-*
+#  é desfeita no próximo sync (as políticas declarativas ficam só-leitura
+#  no console). prune: apagar o arquivo apaga a política.
+# ---------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: acs-politicas-minimas
+  namespace: openshift-gitops
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pecorawal/gitops-infra.git
+    targetRevision: devops
+    path: seguranca/acs/policies/minimas/politicas/fases/1-inform
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: stackrox
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry: {limit: 5, backoff: {duration: 10s, factor: 2, maxDuration: 3m}}

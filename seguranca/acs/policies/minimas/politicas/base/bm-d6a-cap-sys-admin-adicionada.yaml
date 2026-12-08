@@ -1,0 +1,67 @@
+# D6a · DEPLOY · modo-alvo: inform · clone de "CAP_SYS_ADMIN capability added" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-d6a-cap-sys-admin-adicionada
+  labels:
+    baseline-minimo/id: d6a
+    baseline-minimo/fase: deploy
+    baseline-minimo/modo-alvo: inform
+spec:
+  policyName: BM-D6a - CAP_SYS_ADMIN adicionada
+  description: Alert on deployments with containers escalating with CAP_SYS_ADMIN
+  rationale: CAP_SYS_ADMIN grants an elevated level of privilege to a container that may not be necessary. https://lwn.net/Articles/486306/
+    explains what CAP_SYS_ADMIN does and points to possible alternatives.
+  remediation: Ensure that the container really needs the CAP_SYS_ADMIN capability or use a userspace derivative.
+  categories:
+  - Baseline-Minimo
+  - Privileges
+  lifecycleStages:
+  - DEPLOY
+  severity: MEDIUM_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Add Capabilities
+      booleanOperator: OR
+      values:
+      - value: SYS_ADMIN
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

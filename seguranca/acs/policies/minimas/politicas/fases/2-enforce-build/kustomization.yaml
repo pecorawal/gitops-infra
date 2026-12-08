@@ -1,0 +1,14 @@
+# Fase 2 (semana 3): enforce em BUILD nas políticas com modo-alvo enforce
+# (B1a, B2, B3, B4, B5). O roxctl image check sai com código != 0 e quebra o pipeline.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../1-inform
+patches:
+  - target:
+      kind: SecurityPolicy
+      labelSelector: baseline-minimo/fase=build,baseline-minimo/modo-alvo=enforce
+    patch: |-
+      - op: replace
+        path: /spec/enforcementActions
+        value: [FAIL_BUILD_ENFORCEMENT]

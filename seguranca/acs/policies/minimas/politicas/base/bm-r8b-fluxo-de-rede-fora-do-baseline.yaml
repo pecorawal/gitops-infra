@@ -1,0 +1,71 @@
+# R8b · RUNTIME · modo-alvo: inform · clone de "Unauthorized Network Flow" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-r8b-fluxo-de-rede-fora-do-baseline
+  labels:
+    baseline-minimo/id: r8b
+    baseline-minimo/fase: runtime
+    baseline-minimo/modo-alvo: inform
+spec:
+  policyName: BM-R8b - Fluxo de rede fora do baseline
+  description: This policy generates a violation for the network flows that fall outside baselines for which 'alert
+    on anomalous violations' is set.
+  rationale: The network baseline is a list of flows that are allowed, and once it is frozen, any flow outside that
+    is a concern.
+  remediation: Evaluate this network flow. If deemed to be okay, add it to the baseline. If not, investigate further
+    as required.
+  categories:
+  - Baseline-Minimo
+  - Anomalous Activity
+  - Zero Trust
+  lifecycleStages:
+  - RUNTIME
+  eventSource: DEPLOYMENT_EVENT
+  severity: HIGH_SEVERITY
+  policySections:
+  - sectionName: Unauthorized Network Flow
+    policyGroups:
+    - fieldName: Unexpected Network Flow Detected
+      booleanOperator: OR
+      values:
+      - value: 'true'
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

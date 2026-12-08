@@ -1,0 +1,75 @@
+# D2 · DEPLOY · modo-alvo: enforce · clone de "Container with privilege escalation allowed" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-d2-privilege-escalation-permitida
+  labels:
+    baseline-minimo/id: d2
+    baseline-minimo/fase: deploy
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-D2 - Privilege escalation permitida
+  description: Alerts if a deployment has containers with allowPrivilegeEscalation set to true in its security context.
+  rationale: A container process can run with more privileges than its parent process if the container's security
+    context has the boolean setting allowPrivilegeEscalation enabled. In Kubernetes pods, this setting is true by
+    default. Set the value to false if the pod is to run as a non-root user.
+  remediation: Verify that privileged escalation is required and cannot be provided with a subset of other controls.
+    Disable privilege escalation by setting allowPrivilegeEscalation to false.
+  categories:
+  - Baseline-Minimo
+  - Privileges
+  - Security Best Practices
+  lifecycleStages:
+  - DEPLOY
+  severity: MEDIUM_SEVERITY
+  policySections:
+  - sectionName: Policy Section 1
+    policyGroups:
+    - fieldName: Allow Privilege Escalation
+      booleanOperator: OR
+      values:
+      - value: 'true'
+  exclusions:
+  - name: Don't alert on deployment router-default in namespace openshift-ingress
+    deployment:
+      name: router-default
+      scope:
+        namespace: openshift-ingress
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

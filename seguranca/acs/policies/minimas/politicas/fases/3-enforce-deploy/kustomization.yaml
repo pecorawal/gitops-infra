@@ -1,0 +1,15 @@
+# Fase 3 (semana 4 em não-produção; 5+ em produção): enforce em DEPLOY
+# (D1, D2, D3a-c, D4a-b, D5). O Admission Controller rejeita o create/update;
+# em objetos que já existem, o ACS escala para zero.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../2-enforce-build
+patches:
+  - target:
+      kind: SecurityPolicy
+      labelSelector: baseline-minimo/fase=deploy,baseline-minimo/modo-alvo=enforce
+    patch: |-
+      - op: replace
+        path: /spec/enforcementActions
+        value: [SCALE_TO_ZERO_ENFORCEMENT, UNSATISFIABLE_NODE_CONSTRAINT_ENFORCEMENT]

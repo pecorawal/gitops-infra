@@ -1,0 +1,85 @@
+# D8 · DEPLOY · modo-alvo: inform · clone de "Container using read-write root filesystem" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-d8-root-filesystem-gravavel
+  labels:
+    baseline-minimo/id: d8
+    baseline-minimo/fase: deploy
+    baseline-minimo/modo-alvo: inform
+spec:
+  policyName: BM-D8 - Root filesystem gravavel
+  description: Alert on deployments with containers with read-write root filesystem
+  rationale: Containers running with read-write root filesystem represent greater post-exploitation risk by allowing
+    an attacker to modify important files in the container.
+  remediation: Use a read-only root filesystem, and use volume mounts to allow writes to specific sub-directories
+    depending on your application's needs.
+  categories:
+  - Baseline-Minimo
+  - Docker CIS
+  - Privileges
+  lifecycleStages:
+  - DEPLOY
+  severity: MEDIUM_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Read-Only Root Filesystem
+      booleanOperator: OR
+      values:
+      - value: 'false'
+  exclusions:
+  - name: Don't alert on kube-system namespace
+    deployment:
+      scope:
+        namespace: kube-system
+  - name: Don't alert on istio-system namespace
+    deployment:
+      scope:
+        namespace: istio-system
+  - name: Don't alert on openshift-node namespace
+    deployment:
+      scope:
+        namespace: openshift-node
+  - name: Don't alert on openshift-sdn namespace
+    deployment:
+      scope:
+        namespace: openshift-sdn
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

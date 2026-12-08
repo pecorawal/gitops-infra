@@ -1,0 +1,70 @@
+# R8a · RUNTIME · modo-alvo: inform · clone de "Unauthorized Process Execution" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-r8a-processo-fora-do-baseline
+  labels:
+    baseline-minimo/id: r8a
+    baseline-minimo/fase: runtime
+    baseline-minimo/modo-alvo: inform
+spec:
+  policyName: BM-R8a - Processo fora do baseline
+  description: This policy generates a violation for any process execution that is not explicitly allowed by a locked
+    process baseline for a given container specification within a Kubernetes deployment.
+  rationale: A locked process baseline communicates high confidence that execution of a process not included in
+    the baseline positively indicates malicious activity.
+  remediation: Evaluate this process execution for malicious intent, examine other accessible resources for abnormal
+    activity, then kill the pod in which this process executed.
+  categories:
+  - Baseline-Minimo
+  - Anomalous Activity
+  lifecycleStages:
+  - RUNTIME
+  eventSource: DEPLOYMENT_EVENT
+  severity: HIGH_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Unexpected Process Executed
+      booleanOperator: OR
+      values:
+      - value: 'true'
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

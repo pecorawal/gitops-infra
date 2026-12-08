@@ -49,6 +49,11 @@ garantida pelo ACM e os 8 KPIs de segurança do Scorecard DevSecOps coletados ao
 📖 **[`seguranca/`](seguranca/README.md)** — [roteiro da demo](seguranca/docs/roteiro-demo.md) ·
 [os 8 KPIs](seguranca/docs/kpis-seguranca.md)
 
+**Políticas mínimas do ACS** ([`seguranca/acs/policies/minimas/`](seguranca/acs/policies/minimas/README.md)):
+43 políticas como código (CR `SecurityPolicy`) clonadas das defaults na categoria `Baseline-Minimo`,
+com rollout por fase (Inform → enforce em build → deploy → runtime), KPIs antes × depois e um
+[guia de demonstração](seguranca/acs/policies/minimas/docs/guia-demonstracao.md) por fase.
+
 ## Branch `devops` — esteira Pipelines + esteira GitOps com dois clusters
 
 OpenShift Pipelines no hub testa, constrói e publica a imagem no Quay do cluster gerenciado; o Argo CD do hub,

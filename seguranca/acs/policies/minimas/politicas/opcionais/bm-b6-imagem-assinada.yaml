@@ -1,0 +1,42 @@
+# B6 · BUILD/DEPLOY · modo-alvo: inform → enforce · política custom, OPCIONAL
+# Imagem sem assinatura válida de uma integração de assinatura cadastrada no ACS
+# (Platform Configuration → Integrations → Signature Integrations).
+#
+# Fora da base porque depende de pré-requisito: as imagens próprias precisam ser
+# assinadas no pipeline (cosign), e a chave pública cadastrada no ACS.
+#
+# Antes de aplicar, troque PLACEHOLDER pelo ID da integração:
+#   curl -s -H "Authorization: Bearer $ROX_API_TOKEN" https://$ROX_ENDPOINT/v1/signatureintegrations \
+#     | jq -r '.integrations[] | "\(.id)  \(.name)"'
+# O ACS já traz a integração "Red Hat" (imagens da Red Hat). Para imagens próprias,
+# cadastre a chave do seu cosign e inclua os dois IDs em "values".
+#   oc apply -n <namespace do Central> -f seguranca/acs/policies/minimas/politicas/opcionais/bm-b6-imagem-assinada.yaml
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-b6-imagem-assinada
+  labels:
+    baseline-minimo/id: b6
+    baseline-minimo/fase: build
+    baseline-minimo/modo-alvo: inform
+spec:
+  policyName: BM-B6 - Imagem sem assinatura valida
+  description: Imagem sem assinatura válida de uma fonte confiável.
+  rationale: A assinatura prova que a imagem saiu do pipeline oficial e não foi alterada depois.
+  remediation: Assine a imagem no pipeline (cosign sign) com a chave cadastrada no ACS.
+  categories: [Baseline-Minimo, Supply Chain Security]
+  lifecycleStages: [BUILD, DEPLOY]
+  severity: HIGH_SEVERITY
+  policySections:
+    - sectionName: Sem assinatura confiavel
+      policyGroups:
+        - fieldName: Image Signature Verified By
+          booleanOperator: OR
+          values:
+            - value: PLACEHOLDER
+  exclusions:
+    - {name: "Plataforma: namespaces openshift-*", deployment: {scope: {namespace: "openshift-.*"}}}
+    - {name: "Plataforma: namespaces kube-*", deployment: {scope: {namespace: "kube-.*"}}}
+    - {name: "Plataforma: ACS (stackrox)", deployment: {scope: {namespace: stackrox}}}
+    - {name: "Plataforma: operador do ACS", deployment: {scope: {namespace: rhacs-operator}}}
+  enforcementActions: []

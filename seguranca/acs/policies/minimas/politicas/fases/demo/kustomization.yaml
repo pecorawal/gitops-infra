@@ -1,0 +1,25 @@
+# DEMO: todo o enforce da fase 4 (build, deploy e runtime), mas com o escopo de
+# TODAS as políticas restrito ao namespace bm-demo. Serve para demonstrar num
+# cluster compartilhado sem risco para os workloads: nada fora de bm-demo é avaliado, bloqueado,
+# escalado para zero ou morto.
+#
+# ATENÇÃO: o escopo NÃO limita o build. O roxctl image check não tem namespace,
+# então enquanto este overlay estiver aplicado QUALQUER pipeline que consulte
+# este Central quebra em B1a, B2, B3, B4 e B5. Em Central compartilhado com
+# esteiras reais, faça a parte de build fora do horário ou só leia o resultado.
+#
+#   oc apply -k seguranca/acs/policies/minimas/politicas/fases/demo
+#   ... demonstração (docs/guia-demonstracao.md) ...
+#   oc apply -k seguranca/acs/policies/minimas/politicas/fases/1-inform    # volta ao normal
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../4-enforce-runtime
+patches:
+  - target:
+      kind: SecurityPolicy
+    patch: |-
+      - op: add
+        path: /spec/scope
+        value:
+          - namespace: bm-demo

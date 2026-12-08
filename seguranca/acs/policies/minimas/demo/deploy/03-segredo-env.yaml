@@ -1,0 +1,26 @@
+# D5: segredo em variável de ambiente. Esperado com enforce: create negado.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-segredo-env
+  namespace: bm-demo
+  labels: {app: app-segredo-env}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: app-segredo-env}}
+  template:
+    metadata:
+      labels: {app: app-segredo-env}
+    spec:
+      containers:
+        - name: app
+          image: registry.access.redhat.com/ubi9/ubi-minimal:9.5
+          command: [sleep, infinity]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: DB_PASSWORD
+              value: senha-de-demonstracao

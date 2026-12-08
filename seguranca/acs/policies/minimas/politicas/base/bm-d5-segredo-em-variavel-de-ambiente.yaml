@@ -1,0 +1,113 @@
+# D5 · DEPLOY · modo-alvo: enforce · clone de "Environment Variable Contains Secret" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-d5-segredo-em-variavel-de-ambiente
+  labels:
+    baseline-minimo/id: d5
+    baseline-minimo/fase: deploy
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-D5 - Segredo em variavel de ambiente
+  description: Alert on deployments with environment variables that contain 'SECRET'
+  rationale: Using secrets in environment variables may allow inspection into your secrets from the host or even
+    through the orchestrator UI.
+  remediation: Migrate your secrets from environment variables to orchestrator secrets or your security team's secret
+    management solution.
+  categories:
+  - Baseline-Minimo
+  - Security Best Practices
+  lifecycleStages:
+  - DEPLOY
+  severity: HIGH_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Environment Variable
+      booleanOperator: OR
+      values:
+      - value: RAW=.*SECRET.*|.*PASSWORD.*=
+  exclusions:
+  - name: Don't alert on deployment noobaa-core in namespace openshift-storage
+    deployment:
+      name: noobaa-core
+      scope:
+        namespace: openshift-storage
+  - name: Don't alert on deployment noobaa-endpoint in namespace openshift-storage
+    deployment:
+      name: noobaa-endpoint
+      scope:
+        namespace: openshift-storage
+  - name: Don't alert on deployment ocs-operator in namespace openshift-storage
+    deployment:
+      name: ocs-operator
+      scope:
+        namespace: openshift-storage
+  - name: Don't alert on deployment ocm-agent in openshift-ocm-agent-operator namespace
+    deployment:
+      name: ocm-agent
+      scope:
+        namespace: openshift-ocm-agent-operator
+  - name: Don't alert on router-default in openshift-ingress namespace
+    deployment:
+      name: router-default
+      scope:
+        namespace: openshift-ingress
+  - name: Don't alert on image-registry in openshift-image-registry namespace
+    deployment:
+      name: image-registry
+      scope:
+        namespace: openshift-image-registry
+  - name: Don't alert on thanos-ruler-user-workload in openshift-user-workload-monitoring namespace
+    deployment:
+      name: thanos-ruler-user-workload
+      scope:
+        namespace: openshift-user-workload-monitoring
+  - name: Don't alert on klusterlet-addon-controller-v2 in namespace open-cluster-management
+    deployment:
+      name: klusterlet-addon-controller-v2
+      scope:
+        namespace: open-cluster-management
+  - name: Don't alert on managedcluster-import-controller-v2 in namespace multicluster-engine
+    deployment:
+      name: managedcluster-import-controller-v2
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

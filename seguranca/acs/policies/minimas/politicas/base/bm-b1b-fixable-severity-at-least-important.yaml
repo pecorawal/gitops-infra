@@ -1,0 +1,73 @@
+# B1b · BUILD · modo-alvo: inform · clone de "Fixable Severity at least Important" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-b1b-fixable-severity-at-least-important
+  labels:
+    baseline-minimo/id: b1b
+    baseline-minimo/fase: build
+    baseline-minimo/modo-alvo: inform
+spec:
+  policyName: BM-B1b - Fixable Severity at least Important
+  description: Alert on deployments with fixable vulnerabilities with a Severity Rating at least Important
+  rationale: Known vulnerabilities make it easier for adversaries to exploit your application. You can fix these
+    high-severity vulnerabilities by updating to a newer version of the affected component(s).
+  remediation: Use your package manager to update to a fixed version in future builds or speak with your security
+    team to mitigate the vulnerabilities.
+  categories:
+  - Baseline-Minimo
+  - Vulnerability Management
+  lifecycleStages:
+  - BUILD
+  - DEPLOY
+  severity: HIGH_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Fixed By
+      booleanOperator: OR
+      values:
+      - value: .*
+    - fieldName: Severity
+      booleanOperator: OR
+      values:
+      - value: '>= IMPORTANT'
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

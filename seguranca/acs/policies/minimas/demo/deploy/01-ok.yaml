@@ -1,0 +1,25 @@
+# Workload que passa no baseline (controle da demo): imagem aprovada, versionada, sem privilégio.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-ok
+  namespace: bm-demo
+  labels: {app: app-ok}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: app-ok}}
+  template:
+    metadata:
+      labels: {app: app-ok}
+    spec:
+      containers:
+        - name: app
+          image: registry.access.redhat.com/ubi9/ubi-minimal:9.5
+          command: [sleep, infinity]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}

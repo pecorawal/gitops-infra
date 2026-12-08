@@ -13,6 +13,7 @@ restrito ao namespace `pagamentos-demo`.
 | **A** | **Fase central: cada commit viola uma política DEMO, o Argo CD sincroniza e o ACS mostra; a versão final limpa tudo** | RSK-03 04 05 06 09 | `demo-apps/etapa.sh`, `demo-apps/etapas/`, `pipeline/`, `acs/policies/` |
 | E | Varredura PCI-DSS no ACS Compliance e no ACM Governance | RSK-01 | `acm/policy-compliance-pci.yaml` |
 | F | Os 8 KPIs extraídos ao vivo | todos | `kpis/coletar-kpis.sh` |
+| **G** | **Políticas mínimas: 43 políticas em `Baseline-Minimo`, rollout por fase e KPIs antes × depois** | RSK-01 03 04 05 | `acs/policies/minimas/` ([README](acs/policies/minimas/README.md), [guia](acs/policies/minimas/docs/guia-demonstracao.md)) |
 
 ```bash
 oc apply -f seguranca/acs/rbac/argocd-securitypolicies.yaml   # Argo CD pode gerenciar SecurityPolicy
@@ -28,6 +29,7 @@ export ROX_ENDPOINT=central-rhacs-operator.apps.<hub>:443 ROX_API_TOKEN=<token> 
 | Diretório | Papel |
 |---|---|
 | `acs/policies/` | `SecurityPolicy` (CR do ACS ≥ 4.6) aplicadas pelo Argo CD no namespace do Central (`rhacs-operator`) |
+| `acs/policies/minimas/` | Políticas mínimas: catálogo, 43 `SecurityPolicy` geradas, overlays por fase, scripts, KPIs e demo. Namespace do Central do hub: `stackrox`. A Application das políticas DEMO não lê esta subpasta (o Argo CD não é recursivo em diretório) |
 | `acs/rbac/` | Role/RoleBinding para o application controller do Argo CD |
 | `acm/` | Policies do ACM: cobertura do ACS na frota e varredura PCI-DSS |
 | `argocd/` | Applications apontando para esta branch |

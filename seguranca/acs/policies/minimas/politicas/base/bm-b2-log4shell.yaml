@@ -1,0 +1,71 @@
+# B2 · BUILD · modo-alvo: enforce · clone de "Log4Shell: log4j Remote Code Execution vulnerability" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-b2-log4shell
+  labels:
+    baseline-minimo/id: b2
+    baseline-minimo/fase: build
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-B2 - Log4Shell
+  description: Alert on deployments with images containing the Log4Shell vulnerabilities (CVE-2021-44228 and CVE-2021-45046).
+    There are flaws in the Java logging library Apache Log4j in versions from 2.0-beta9 to 2.15.0, excluding 2.12.2.
+  rationale: These vulnerabilities allows a remote attacker to execute code on the server if the system logs an
+    attacker-controlled string value with the attacker's JNDI LDAP server lookup.
+  remediation: 'Update the log4j libary to version 2.16.0 (for Java 8 or later), 2.12.2 (for Java 7) or later. If
+    not possible to upgrade, then remove the JndiLookup class from the classpath: zip -q -d log4j-core-*.jar org/apache/logging/log4j/core/lookup/JndiLookup.class'
+  categories:
+  - Baseline-Minimo
+  - Vulnerability Management
+  lifecycleStages:
+  - BUILD
+  - DEPLOY
+  severity: CRITICAL_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: CVE
+      booleanOperator: OR
+      values:
+      - value: CVE-2021-44228
+      - value: CVE-2021-45046
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

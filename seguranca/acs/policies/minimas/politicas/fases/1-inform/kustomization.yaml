@@ -1,0 +1,8 @@
+# Fase 1 (semanas 1-2): as 43 políticas em Inform. Nada é bloqueado.
+# namespace = onde roda o ACS Central (stackrox no hub; em outros ambientes,
+# confira com: oc get central -A).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: stackrox
+resources:
+  - ../../base

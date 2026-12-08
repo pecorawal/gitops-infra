@@ -1,0 +1,72 @@
+# R3a · RUNTIME · modo-alvo: enforce · clone de "Netcat Execution Detected" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-r3a-netcat
+  labels:
+    baseline-minimo/id: r3a
+    baseline-minimo/fase: runtime
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-R3a - Netcat
+  description: Detects execution of netcat in a container
+  rationale: netcat is a known malicious process
+  remediation: Consider removing package managers during the build process that could be used to download such software.
+    Check that exposed ports don't allow for remote code execution
+  categories:
+  - Baseline-Minimo
+  - Network Tools
+  lifecycleStages:
+  - RUNTIME
+  eventSource: DEPLOYMENT_EVENT
+  severity: MEDIUM_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Process Name
+      booleanOperator: OR
+      values:
+      - value: nc
+  mitreAttackVectors:
+  - tactic: TA0007
+    techniques:
+    - T1046
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

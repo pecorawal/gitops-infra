@@ -1,0 +1,23 @@
+# D2: não declara allowPrivilegeEscalation: false (o padrão do Kubernetes é true).
+# Esperado com enforce: create negado. É a política de maior impacto no rollout: todo
+# manifesto que omite o campo é barrado.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-escalation
+  namespace: bm-demo
+  labels: {app: app-escalation}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: app-escalation}}
+  template:
+    metadata:
+      labels: {app: app-escalation}
+    spec:
+      containers:
+        - name: app
+          image: registry.access.redhat.com/ubi9/ubi-minimal:9.5
+          command: [sleep, infinity]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}

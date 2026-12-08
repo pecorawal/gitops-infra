@@ -1,0 +1,25 @@
+# D3a: usa a rede do host. Esperado com enforce: create negado.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-host-network
+  namespace: bm-demo
+  labels: {app: app-host-network}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: app-host-network}}
+  template:
+    metadata:
+      labels: {app: app-host-network}
+    spec:
+      hostNetwork: true
+      containers:
+        - name: app
+          image: registry.access.redhat.com/ubi9/ubi-minimal:9.5
+          command: [sleep, infinity]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+

@@ -4,3 +4,9 @@ devops/aro-hcp/.saida/
 kubeconfig
 *.kubeconfig
 devops/aro-hcp/aro-hcp.env
+devops/aro-hcp/aro-hcp.env.*
+!devops/aro-hcp/aro-hcp.env.example
+# saídas de seguranca/acs/policies/minimas/kpis/acs-baseline-kpis.sh (nomes de clusters, namespaces e imagens)
+acs-baseline-*/
+kpi-*/
+__pycache__/

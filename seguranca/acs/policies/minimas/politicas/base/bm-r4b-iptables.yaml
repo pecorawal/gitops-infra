@@ -1,0 +1,99 @@
+# R4b · RUNTIME · modo-alvo: enforce · clone de "iptables Execution" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-r4b-iptables
+  labels:
+    baseline-minimo/id: r4b
+    baseline-minimo/fase: runtime
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-R4b - iptables
+  description: Detects execution of iptables; iptables is a deprecated way of managing network state in containers
+  rationale: iptables is a deprecated way of managing network state in containers
+  remediation: Check for any processes that may be modifying iptables rules. Check for open ports that may be allowing
+    code injection to modify iptables rules
+  categories:
+  - Baseline-Minimo
+  - Network Tools
+  lifecycleStages:
+  - RUNTIME
+  eventSource: DEPLOYMENT_EVENT
+  severity: HIGH_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Process Name
+      booleanOperator: OR
+      values:
+      - value: iptables
+  mitreAttackVectors:
+  - tactic: TA0005
+    techniques:
+    - T1562.004
+  exclusions:
+  - name: Don't alert on haproxy-* deployment in openshift-vsphere-infra namespace
+    deployment:
+      name: haproxy-.*
+      scope:
+        namespace: openshift-vsphere-infra
+  - name: Don't alert on keepalived-* deployment in openshift-vsphere-infra namespace
+    deployment:
+      name: keepalived-.*
+      scope:
+        namespace: openshift-vsphere-infra
+  - name: Don't alert on ovnkube-node deployment in openshift-ovn-kubernetes Namespace
+    deployment:
+      name: ovnkube-node
+      scope:
+        namespace: openshift-ovn-kubernetes
+  - name: Don't alert on kube-system namespace
+    deployment:
+      scope:
+        namespace: kube-system
+  - name: Don't alert on istio-system namespace
+    deployment:
+      scope:
+        namespace: istio-system
+  - name: Don't alert on openshift-sdn namespace
+    deployment:
+      scope:
+        namespace: openshift-sdn
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

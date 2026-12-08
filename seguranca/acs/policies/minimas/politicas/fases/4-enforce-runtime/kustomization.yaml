@@ -1,0 +1,14 @@
+# Fase 4 (semana 5+): enforce em RUNTIME (R1, R2, R3a-c, R4a-b): o ACS mata o pod
+# que executar o processo. Só depois que os baselines de processo estiverem estáveis.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../3-enforce-deploy
+patches:
+  - target:
+      kind: SecurityPolicy
+      labelSelector: baseline-minimo/fase=runtime,baseline-minimo/modo-alvo=enforce
+    patch: |-
+      - op: replace
+        path: /spec/enforcementActions
+        value: [KILL_POD_ENFORCEMENT]

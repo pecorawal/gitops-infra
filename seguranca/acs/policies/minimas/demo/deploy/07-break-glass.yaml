@@ -1,0 +1,25 @@
+# Break-glass (regra 7): o mesmo manifesto do 06, com a anotação de emergência.
+# O Admission Controller deixa passar, mas o ACS registra a violação e marca o
+# deployment. Toda ocorrência precisa de ticket e revisão posterior.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-break-glass
+  namespace: bm-demo
+  labels: {app: app-break-glass}
+  annotations:
+    admission.stackrox.io/break-glass: "CHG-0000-demo"
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: app-break-glass}}
+  template:
+    metadata:
+      labels: {app: app-break-glass}
+    spec:
+      containers:
+        - name: app
+          image: registry.access.redhat.com/ubi9/ubi-minimal:9.5
+          command: [sleep, infinity]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}

@@ -1,0 +1,89 @@
+# B8d · BUILD · modo-alvo: inform · clone de "Curl in Image" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-b8d-curl-in-image
+  labels:
+    baseline-minimo/id: b8d
+    baseline-minimo/fase: build
+    baseline-minimo/modo-alvo: inform
+spec:
+  policyName: BM-B8d - Curl in Image
+  description: Alert on deployments with curl present
+  rationale: Leaving download tools like curl in an image makes it easier for attackers to use compromised containers,
+    since they can easily download software.
+  remediation: Use your package manager's "remove", "purge" or "erase" command to remove curl from the image build
+    for production containers. Ensure that any configuration files are also removed.
+  categories:
+  - Baseline-Minimo
+  - Security Best Practices
+  lifecycleStages:
+  - BUILD
+  - DEPLOY
+  severity: LOW_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Image Component
+      booleanOperator: OR
+      values:
+      - value: curl=
+  exclusions:
+  - name: Don't alert on StackRox collector
+    deployment:
+      name: collector
+      scope:
+        namespace: stackrox
+  - name: Don't alert on StackRox central
+    deployment:
+      name: central
+      scope:
+        namespace: stackrox
+  - name: Don't alert on StackRox sensor
+    deployment:
+      name: sensor
+      scope:
+        namespace: stackrox
+  - name: Don't alert on StackRox admission controller
+    deployment:
+      name: admission-control
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

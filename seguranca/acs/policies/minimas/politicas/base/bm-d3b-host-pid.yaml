@@ -1,0 +1,111 @@
+# D3b · DEPLOY · modo-alvo: enforce · clone de "Docker CIS 5.15: Ensure that the host's process namespace is not shared" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-d3b-host-pid
+  labels:
+    baseline-minimo/id: d3b
+    baseline-minimo/fase: deploy
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-D3b - Host PID
+  description: The Process ID (PID) namespace isolates the process ID space, meaning that processes in different
+    PID namespaces can have the same PID. This creates process level isolation between the containers and the host.
+  rationale: PID namespace provides separation between processes. It prevents system processes from being visible,
+    and allows process ids to be reused including PID 1. If the host's PID namespace is shared with containers,
+    it would basically allow these to see all of the processes on the host system. This reduces the benefit of process
+    level isolation between the host and the containers. Under these circumstances a malicious user who has access
+    to a container could get access to processes on the host itself, manipulate them, and even be able to kill them.
+    This could allow for the host itself being shut down, which could be extremely serious, particularly in a multi-tenanted
+    environment. You should not share the host's process namespace with the containers running on it.
+  remediation: 'You should not create a deployment with `hostPID: true`'
+  categories:
+  - Baseline-Minimo
+  - Docker CIS
+  lifecycleStages:
+  - DEPLOY
+  severity: MEDIUM_SEVERITY
+  policySections:
+  - sectionName: Section 1
+    policyGroups:
+    - fieldName: Host PID
+      booleanOperator: OR
+      values:
+      - value: 'true'
+  exclusions:
+  - name: Don't alert on deployment apiserver-watcher-* in kube-system namespace
+    deployment:
+      name: apiserver-watcher-.*
+      scope:
+        namespace: kube-system
+  - name: Don't alert on deployment in openshift-kube-apiserver namespace
+    deployment:
+      scope:
+        namespace: openshift-kube-apiserver
+  - name: Don't alert on deployment tuned in openshift-cluster-node-tuning-operator namespace
+    deployment:
+      name: tuned
+      scope:
+        namespace: openshift-cluster-node-tuning-operator
+  - name: Don't alert on deployment ovnkube-node in openshift-ovn-kubernetes namespace
+    deployment:
+      name: ovnkube-node
+      scope:
+        namespace: openshift-ovn-kubernetes
+  - name: Don't alert on deployment machine-config-daemon in openshift-machine-config-operator namespace
+    deployment:
+      name: machine-config-daemon
+      scope:
+        namespace: openshift-machine-config-operator
+  - name: Don't alert on the openshift-sdn namespace
+    deployment:
+      scope:
+        namespace: openshift-sdn
+  - name: Don't alert on deployment node-exporter in namespace openshift-monitoring
+    deployment:
+      name: node-exporter
+      scope:
+        namespace: openshift-monitoring
+  - name: Don't alert on deployment multus in namespace openshift-multus
+    deployment:
+      name: multus
+      scope:
+        namespace: openshift-multus
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

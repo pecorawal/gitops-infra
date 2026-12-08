@@ -1,0 +1,139 @@
+# B4 · BUILD · modo-alvo: enforce · clone de "Latest tag" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-b4-latest-tag
+  labels:
+    baseline-minimo/id: b4
+    baseline-minimo/fase: build
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-B4 - Latest tag
+  description: Alert on deployments with images using tag 'latest'
+  rationale: Using latest tag can result in running heterogeneous versions of code. Many Docker hosts cache the
+    Docker images, which means newer versions of the latest tag will not be picked up. See https://docs.docker.com/develop/dev-best-practices
+    for more best practices.
+  remediation: Consider moving to semantic versioning based on code releases (semver.org) or using the first 12
+    characters of the source control SHA. This will allow you to tie the Docker image to the code.
+  categories:
+  - Baseline-Minimo
+  - DevOps Best Practices
+  - Supply Chain Security
+  lifecycleStages:
+  - BUILD
+  - DEPLOY
+  severity: LOW_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Image Tag
+      booleanOperator: OR
+      values:
+      - value: latest
+  exclusions:
+  - name: Don't alert on deployment sre-pod-network-connectivity-check-pruner in namespace openshift-network-diagnostics
+    deployment:
+      name: sre-pod-network-connectivity-check-pruner
+      scope:
+        namespace: openshift-network-diagnostics
+  - name: Don't alert on deployment osd-delete-ownerrefs-serviceaccounts in namespace openshift-sre-pruning
+    deployment:
+      name: osd-delete-ownerrefs-serviceaccounts
+      scope:
+        namespace: openshift-sre-pruning
+  - name: Don't alert on deployment sre-build-test in namespace openshift-build-test
+    deployment:
+      name: sre-build-test
+      scope:
+        namespace: openshift-build-test
+  - name: Don't alert on deployment osd-delete-backplane-script-resources in namespace openshift-backplane-managed-scripts
+    deployment:
+      name: osd-delete-backplane-script-resources
+      scope:
+        namespace: openshift-backplane-managed-scripts
+  - name: Don't alert on deployment sre-ebs-iops-reporter in namespace openshift-monitoring
+    deployment:
+      name: sre-ebs-iops-reporter
+      scope:
+        namespace: openshift-monitoring
+  - name: Don't alert on deployment sre-stuck-ebs-vols in namespace openshift-monitoring
+    deployment:
+      name: sre-stuck-ebs-vols
+      scope:
+        namespace: openshift-monitoring
+  - name: Don't alert on deployment osd-delete-backplane-serviceaccounts in namespace openshift-backplane
+    deployment:
+      name: osd-delete-backplane-serviceaccounts
+      scope:
+        namespace: openshift-backplane
+  - name: Don't alert on deployment deployments-pruner in namespace openshift-sre-pruning
+    deployment:
+      name: deployments-pruner
+      scope:
+        namespace: openshift-sre-pruning
+  - name: Don't alert on deployment osd-patch-subscription-source in namespace openshift-marketplace
+    deployment:
+      name: osd-patch-subscription-source
+      scope:
+        namespace: openshift-marketplace
+  - name: Don't alert on deployment sre-dns-latency-exporter in namespace openshift-monitoring
+    deployment:
+      name: sre-dns-latency-exporter
+      scope:
+        namespace: openshift-monitoring
+  - name: Don't alert on deployment osd-rebalance-infra-nodes in namespace openshift-monitoring
+    deployment:
+      name: osd-rebalance-infra-nodes
+      scope:
+        namespace: openshift-monitoring
+  - name: Don't alert on deployment osd-rebalance-infra-node in namespace openshift-monitoring
+    deployment:
+      name: osd-rebalance-infra-node
+      scope:
+        namespace: openshift-monitoring
+  - name: Don't alert on kube-system namespace
+    deployment:
+      scope:
+        namespace: kube-system
+  - name: Don't alert on istio-system namespace
+    deployment:
+      scope:
+        namespace: istio-system
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

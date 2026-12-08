@@ -1,0 +1,25 @@
+# B4 visto no deploy: imagem com tag latest. O enforce de B4 é só no BUILD (o pipeline barra);
+# no deploy ela entra, mas gera alerta (Inform). Mostra a diferença entre as fases.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-latest
+  namespace: bm-demo
+  labels: {app: app-latest}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: app-latest}}
+  template:
+    metadata:
+      labels: {app: app-latest}
+    spec:
+      containers:
+        - name: app
+          image: registry.access.redhat.com/ubi9/ubi:latest
+          command: [sleep, infinity]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+

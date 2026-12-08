@@ -1,0 +1,136 @@
+# ---------------------------------------------------------------------------
+#  CATÁLOGO DAS POLÍTICAS MÍNIMAS — fonte da verdade
+# ---------------------------------------------------------------------------
+#  Cada item vira um SecurityPolicy em politicas/base/, gerado por
+#  scripts/gerar-politicas.py a partir das políticas default do ACS (clonar,
+#  não editar). Os itens sem "base" são políticas custom, escritas aqui.
+#
+#  id         identificador no documento (B = build, D = deploy, R = runtime)
+#  base       nome EXATO da política default no ACS (5.0.1) que é clonada
+#  nome       sufixo do nome do clone: "BM-<id> - <nome>"
+#  modo_alvo  inform | enforce: o modo depois do período de observação. Todas
+#             entram em Inform (politicas/base); o enforce é ligado por fase
+#             com os overlays de politicas/fases/.
+#  override   campos que substituem os da default (mesmo formato do CR)
+# ---------------------------------------------------------------------------
+
+# ============================ BUILD (gate no CI) ============================
+- id: B1a
+  base: Fixable Severity at least Important
+  nome: Fixable Severity Critical
+  modo_alvo: enforce
+  override:
+    description: Imagem com vulnerabilidade de severidade Critical que já tem correção.
+    severity: CRITICAL_SEVERITY
+    policySections:
+      - sectionName: ""
+        policyGroups:
+          - {fieldName: Fixed By, booleanOperator: OR, values: [{value: ".*"}]}
+          - {fieldName: Severity, booleanOperator: OR, values: [{value: ">= CRITICAL"}]}
+- id: B1b
+  base: Fixable Severity at least Important
+  nome: Fixable Severity at least Important
+  modo_alvo: inform
+- id: B2
+  base: "Log4Shell: log4j Remote Code Execution vulnerability"
+  nome: Log4Shell
+  modo_alvo: enforce
+- id: B3
+  base: Spring4Shell (Spring Framework Remote Code Execution) and Spring Cloud Function vulnerabilities
+  nome: Spring4Shell e Spring Cloud Function
+  modo_alvo: enforce
+- id: B4
+  base: Latest tag
+  nome: Latest tag
+  modo_alvo: enforce
+- id: B5
+  nome: Registry nao aprovado
+  modo_alvo: enforce
+  custom:
+    description: Imagem vinda de um registry fora da lista aprovada.
+    rationale: Sem proveniência conhecida não há como garantir de onde veio nem quem publicou a imagem.
+    remediation: Publique a imagem num registry aprovado (ou peça a inclusão do registry na lista).
+    categories: [Security Best Practices]
+    lifecycleStages: [BUILD, DEPLOY]
+    severity: HIGH_SEVERITY
+    policySections:
+      - sectionName: Registry fora da lista
+        policyGroups:
+          # AJUSTE: a lista de registries aprovados da organização (regex).
+          # O registry interno do OpenShift é necessário para builds no cluster.
+          - fieldName: Image Registry
+            booleanOperator: OR
+            negate: true
+            values:
+              - value: "registry.redhat.io|registry.access.redhat.com|quay.io|image-registry.openshift-image-registry.svc:5000"
+# B6 (assinatura de imagem) depende de uma integração de assinatura cadastrada no
+# ACS: está em politicas/opcionais/, fora da base.
+- id: B7
+  base: 90-Day Image Age
+  nome: Imagem com mais de 90 dias
+  modo_alvo: inform
+- id: B8a
+  base: Red Hat Package Manager in Image
+  nome: Red Hat Package Manager in Image
+  modo_alvo: inform
+- id: B8b
+  base: Ubuntu Package Manager in Image
+  nome: Ubuntu Package Manager in Image
+  modo_alvo: inform
+- id: B8c
+  base: Alpine Linux Package Manager (apk) in Image
+  nome: Alpine Package Manager in Image
+  modo_alvo: inform
+- id: B8d
+  base: Curl in Image
+  nome: Curl in Image
+  modo_alvo: inform
+- id: B9
+  base: Required Image Label
+  nome: Labels obrigatorios na imagem
+  modo_alvo: inform
+  override:
+    description: Imagem sem o label de dono (owner).
+    rationale: Sem dono identificado, uma violação não tem para quem ir.
+    remediation: Adicione LABEL owner=<squad> no Dockerfile/Containerfile.
+    disabled: false
+    policySections:
+      - sectionName: ""
+        policyGroups:
+          # AJUSTE: o label de dono adotado pela organização.
+          - {fieldName: Required Image Label, booleanOperator: OR, values: [{value: "owner=.+"}]}
+
+# ======================= DEPLOY (Admission Controller) ======================
+- {id: D1,  base: Privileged Container, nome: Privileged Container, modo_alvo: enforce}
+- {id: D2,  base: Container with privilege escalation allowed, nome: Privilege escalation permitida, modo_alvo: enforce}
+- {id: D3a, base: "Docker CIS 5.9 and 5.20: Ensure that the host's network namespace is not shared", nome: Host network, modo_alvo: enforce}
+- {id: D3b, base: "Docker CIS 5.15: Ensure that the host's process namespace is not shared", nome: Host PID, modo_alvo: enforce}
+- {id: D3c, base: "Docker CIS 5.16: Ensure that the host's IPC namespace is not shared", nome: Host IPC, modo_alvo: enforce}
+- {id: D4a, base: Mounting Sensitive Host Directories, nome: Diretorios sensiveis do host montados, modo_alvo: enforce}
+- {id: D4b, base: Mount Container Runtime Socket, nome: Socket do runtime montado, modo_alvo: enforce}
+- {id: D5,  base: Environment Variable Contains Secret, nome: Segredo em variavel de ambiente, modo_alvo: enforce}
+- {id: D6a, base: CAP_SYS_ADMIN capability added, nome: CAP_SYS_ADMIN adicionada, modo_alvo: inform}
+- {id: D6b, base: Drop All Capabilities, nome: Drop All Capabilities, modo_alvo: inform}
+- {id: D7,  base: "Docker CIS 4.1: Ensure That a User for the Container Has Been Created", nome: Container rodando como root, modo_alvo: inform}
+- {id: D8,  base: Container using read-write root filesystem, nome: Root filesystem gravavel, modo_alvo: inform}
+- {id: D9,  base: No CPU request or memory limit specified, nome: Sem CPU request ou memory limit, modo_alvo: inform}
+- {id: D10, base: Pod Service Account Token Automatically Mounted, nome: Token da service account montado, modo_alvo: inform}
+- {id: D11, base: Deployments should have at least one ingress Network Policy, nome: Sem NetworkPolicy de ingress, modo_alvo: inform}
+
+# ===================== RUNTIME (Collector + audit log) ======================
+- {id: R1,  base: Shell Spawned by Java Application, nome: Shell iniciado por aplicacao Java, modo_alvo: enforce}
+- {id: R2,  base: Cryptocurrency Mining Process Execution, nome: Mineracao de criptomoeda, modo_alvo: enforce}
+- {id: R3a, base: Netcat Execution Detected, nome: Netcat, modo_alvo: enforce}
+- {id: R3b, base: nmap Execution, nome: nmap, modo_alvo: enforce}
+- {id: R3c, base: Remote File Copy Binary Execution, nome: Copia remota de arquivos, modo_alvo: enforce}
+- {id: R4a, base: Process Targeting Cluster Kubelet Endpoint, nome: Processo mirando o kubelet, modo_alvo: enforce}
+- {id: R4b, base: iptables Execution, nome: iptables, modo_alvo: enforce}
+- {id: R5a, base: Red Hat Package Manager Execution, nome: Execucao de gerenciador de pacotes Red Hat, modo_alvo: inform}
+- {id: R5b, base: Ubuntu Package Manager Execution, nome: Execucao de gerenciador de pacotes Ubuntu, modo_alvo: inform}
+- {id: R5c, base: Alpine Linux Package Manager Execution, nome: Execucao de gerenciador de pacotes Alpine, modo_alvo: inform}
+- {id: R6a, base: "Kubernetes Actions: Exec into Pod", nome: Exec em pod, modo_alvo: inform}
+- {id: R6b, base: "Kubernetes Actions: Port Forward to Pod", nome: Port forward para pod, modo_alvo: inform}
+- {id: R7a, base: "OpenShift: Kubeadmin Secret Accessed", nome: Secret do kubeadmin acessado, modo_alvo: inform}
+- {id: R7b, base: "OpenShift: Central Admin Secret Accessed", nome: Secret do admin do Central acessado, modo_alvo: inform}
+- {id: R8a, base: Unauthorized Process Execution, nome: Processo fora do baseline, modo_alvo: inform}
+- {id: R8b, base: Unauthorized Network Flow, nome: Fluxo de rede fora do baseline, modo_alvo: inform}

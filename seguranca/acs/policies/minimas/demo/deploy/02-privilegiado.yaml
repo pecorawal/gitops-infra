@@ -1,0 +1,23 @@
+# D1: container privilegiado. Esperado com enforce: create negado pelo Admission Controller.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-privilegiado
+  namespace: bm-demo
+  labels: {app: app-privilegiado}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: app-privilegiado}}
+  template:
+    metadata:
+      labels: {app: app-privilegiado}
+    spec:
+      containers:
+        - name: app
+          image: registry.access.redhat.com/ubi9/ubi-minimal:9.5
+          command: [sleep, infinity]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            privileged: true

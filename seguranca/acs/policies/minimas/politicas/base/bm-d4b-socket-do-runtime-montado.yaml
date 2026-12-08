@@ -1,0 +1,94 @@
+# D4b · DEPLOY · modo-alvo: enforce · clone de "Mount Container Runtime Socket" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-d4b-socket-do-runtime-montado
+  labels:
+    baseline-minimo/id: d4b
+    baseline-minimo/fase: deploy
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-D4b - Socket do runtime montado
+  description: Alert on deployments with a volume mount on the container runtime socket
+  rationale: Mounting the container runtime socket implies container access to the runtime daemon. With direct access
+    to the runtime daemon, a user can schedule containers and collect information about the running containers.
+    This can be used as a method of discovery or persistence in an attack. Depending on the container runtime configuration,
+    this may also be used as a method of privilege escalation to the host operating system. Since this can be used
+    as an attack, deployments that mount the container runtime socket should be minimized to those absolutely necessary.
+  remediation: 'Investigate if this deployment is being deployed for legitimate business purposes, and if so, that
+    mounting the container runtime socket is required. Perform one of the following actions based on this investigation:
+    1. Exclude the deployment in this policy because it is being deployed for legitimate use cases. 2. Do not mount
+    the container runtime socket in the deployment and redeploy. 3. Launch an investigation into why a deployment
+    with this insecure configuration useful to attackers was deployed.'
+  categories:
+  - Baseline-Minimo
+  - Security Best Practices
+  lifecycleStages:
+  - DEPLOY
+  severity: MEDIUM_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Volume Source
+      booleanOperator: OR
+      values:
+      - value: /var/run/docker.sock
+      - value: /var/run/crio/crio.sock
+      - value: /run/crio/crio.sock
+  exclusions:
+  - name: Don't alert on StackRox collector
+    deployment:
+      name: collector
+      scope:
+        namespace: stackrox
+  - name: Don't alert on ucp-agent
+    deployment:
+      name: ucp-agent
+  - name: Don't alert on ucp-agent-s390x
+    deployment:
+      name: ucp-agent-s390x
+  - name: Don't alert on StackRox compliance
+    deployment:
+      scope:
+        namespace: stackrox
+        label:
+          key: app
+          value: stackrox-compliance
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

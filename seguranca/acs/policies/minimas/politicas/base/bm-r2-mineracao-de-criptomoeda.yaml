@@ -1,0 +1,72 @@
+# R2 · RUNTIME · modo-alvo: enforce · clone de "Cryptocurrency Mining Process Execution" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-r2-mineracao-de-criptomoeda
+  labels:
+    baseline-minimo/id: r2
+    baseline-minimo/fase: runtime
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-R2 - Mineracao de criptomoeda
+  description: Cryptocurrency mining process spawned
+  rationale: Cryptocurrency mining binaries are often evidence of malicious activity or a hijacked cluster.
+  remediation: Ensure that the base image used to create the Dockerfile doesn't have cryptocurrency mining software
+    packaged with it. Check for open ports that may allow for remote code execution
+  categories:
+  - Baseline-Minimo
+  - Cryptocurrency Mining
+  lifecycleStages:
+  - RUNTIME
+  eventSource: DEPLOYMENT_EVENT
+  severity: HIGH_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Process Name
+      booleanOperator: OR
+      values:
+      - value: .*sgminer|.*cgminer|.*cpuminer|.*minerd|.*geth|.*ethminer|.*xmr-stak.*|.*xmrminer|.*cpuminer-multi|.*xmrig
+  mitreAttackVectors:
+  - tactic: TA0040
+    techniques:
+    - T1496
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

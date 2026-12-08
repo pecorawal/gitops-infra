@@ -1,0 +1,76 @@
+# B3 · BUILD · modo-alvo: enforce · clone de "Spring4Shell (Spring Framework Remote Code Execution) and Spring Cloud Function vulnerabilities" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-b3-spring4shell-e-spring-cloud-function
+  labels:
+    baseline-minimo/id: b3
+    baseline-minimo/fase: build
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-B3 - Spring4Shell e Spring Cloud Function
+  description: Alert on deployments with images containing Spring4Shell vulnerability CVE-2022-22965 which affects
+    the Spring MVC component and vulnerability CVE-2022-22963 which affects the Spring Cloud component. There are
+    flaws in Spring Cloud Function (versions 3.1.6, 3.2.2 and older unsupported versions) and in Spring Framework
+    (5.3.0 to 5.3.17, 5.2.0 to 5.2.19 and older unsupported versions).
+  rationale: In Spring Cloud Function, when using routing functionality, a user can provide a specially crafted
+    SpEL as a routing-expression that may result in remote code execution (RCE) and access to local resources. For
+    Spring Framework, a Spring MVC or Spring WebFlux application running on JDK 9+ may be vulnerable to RCE via
+    data binding.
+  remediation: Upgrade Spring Cloud Function to version 3.1.7 or 3.2.3. Upgrade Spring Framework to version 5.3.18+
+    (if currently on 5.3.x) or 5.2.20+ (if currently on 5.2.x). If not possible to upgrade Spring Framework, then
+    apply an appropriate workaround from the suggested workarounds on https://spring.io/blog/2022/03/31/spring-framework-rce-early-announcement
+  categories:
+  - Baseline-Minimo
+  - Vulnerability Management
+  lifecycleStages:
+  - BUILD
+  - DEPLOY
+  severity: CRITICAL_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: CVE
+      booleanOperator: OR
+      values:
+      - value: CVE-2022-22963
+      - value: CVE-2022-22965
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

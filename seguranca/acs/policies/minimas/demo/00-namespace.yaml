@@ -1,0 +1,8 @@
+# Namespace da demonstração. O overlay politicas/fases/demo restringe o escopo de
+# todas as políticas a este namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bm-demo
+  labels:
+    baseline-minimo/demo: "true"

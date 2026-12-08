@@ -1,0 +1,72 @@
+# R4a · RUNTIME · modo-alvo: enforce · clone de "Process Targeting Cluster Kubelet Endpoint" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-r4a-processo-mirando-o-kubelet
+  labels:
+    baseline-minimo/id: r4a
+    baseline-minimo/fase: runtime
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-R4a - Processo mirando o kubelet
+  description: Detects misuse of the healthz/kubelet API/heapster endpoint
+  rationale: A pod communicating to a Kubernetes API from via command line is highly irregular
+  remediation: Look for open ports that may allow remote execution. Remove network utilities like curl and wget
+    that allow these connections. Consider a firewall deny ingress firewall rule to the node serving the API
+  categories:
+  - Baseline-Minimo
+  - Kubernetes
+  lifecycleStages:
+  - RUNTIME
+  eventSource: DEPLOYMENT_EVENT
+  severity: HIGH_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Process Arguments
+      booleanOperator: OR
+      values:
+      - value: (https?://)?(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\:(10250|10248|10255)|heapster\.kube\-system/metrics|KUBERNETES_PORT_443_TCP_ADDR|KUBERNETES_SERVICE_HOST).*
+  mitreAttackVectors:
+  - tactic: TA0007
+    techniques:
+    - T1613
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

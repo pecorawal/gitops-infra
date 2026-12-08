@@ -1,0 +1,91 @@
+# R5a · RUNTIME · modo-alvo: inform · clone de "Red Hat Package Manager Execution" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-r5a-execucao-de-gerenciador-de-pacotes-red-hat
+  labels:
+    baseline-minimo/id: r5a
+    baseline-minimo/fase: runtime
+    baseline-minimo/modo-alvo: inform
+spec:
+  policyName: BM-R5a - Execucao de gerenciador de pacotes Red Hat
+  description: Alert when Red Hat/Fedora/CentOS package manager programs are executed at runtime.
+  rationale: Use of package managers at runtime indicates that new software may be being introduced into containers
+    while they are running.
+  remediation: Run `rpm -e --nodeps $(rpm -qa '*rpm*' '*dnf*' '*libsolv*' '*hawkey*' 'yum*')` in the image build
+    for production containers. Change applications to no longer use package managers at runtime, if applicable.
+  categories:
+  - Baseline-Minimo
+  - Security Best Practices
+  lifecycleStages:
+  - RUNTIME
+  eventSource: DEPLOYMENT_EVENT
+  severity: LOW_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Process Name
+      booleanOperator: OR
+      values:
+      - value: rpm|microdnf|dnf|yum
+  mitreAttackVectors:
+  - tactic: TA0011
+    techniques:
+    - T1105
+  exclusions:
+  - name: Don't alert on StackRox scanner
+    deployment:
+      name: scanner
+      scope:
+        label:
+          key: app.kubernetes.io/name
+          value: stackrox
+  - name: Don't alert on StackRox collector
+    deployment:
+      name: collector
+      scope:
+        label:
+          key: app.kubernetes.io/name
+          value: stackrox
+  - name: Don't alert on openshift-compliance namespace
+    deployment:
+      scope:
+        namespace: openshift-compliance
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []

@@ -1,0 +1,75 @@
+# R1 · RUNTIME · modo-alvo: enforce · clone de "Shell Spawned by Java Application" (default do ACS)
+# GERADO por scripts/gerar-politicas.py a partir de politicas/catalogo.yaml: não edite à mão.
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: bm-r1-shell-iniciado-por-aplicacao-java
+  labels:
+    baseline-minimo/id: r1
+    baseline-minimo/fase: runtime
+    baseline-minimo/modo-alvo: enforce
+spec:
+  policyName: BM-R1 - Shell iniciado por aplicacao Java
+  description: Detects execution of shell (bash/csh/sh/zsh) as a subprocess of a java application
+  rationale: Java application launching a shell can be an indicator of remote code execution
+  remediation: Determine whether this is intended behavior of the application or an indication of malicious activity
+  categories:
+  - Baseline-Minimo
+  - System Modification
+  lifecycleStages:
+  - RUNTIME
+  eventSource: DEPLOYMENT_EVENT
+  severity: HIGH_SEVERITY
+  policySections:
+  - sectionName: ''
+    policyGroups:
+    - fieldName: Process Name
+      booleanOperator: OR
+      values:
+      - value: (/[s]*bin/){0,1}(ba|c|z){0,1}sh
+    - fieldName: Process Ancestor
+      booleanOperator: OR
+      values:
+      - value: .*java
+  mitreAttackVectors:
+  - tactic: TA0002
+    techniques:
+    - T1059.004
+  exclusions:
+  - name: 'Plataforma: namespaces openshift-*'
+    deployment:
+      scope:
+        namespace: openshift-.*
+  - name: 'Plataforma: namespace openshift'
+    deployment:
+      scope:
+        namespace: openshift
+  - name: 'Plataforma: namespaces kube-*'
+    deployment:
+      scope:
+        namespace: kube-.*
+  - name: 'Plataforma: ACS (stackrox)'
+    deployment:
+      scope:
+        namespace: stackrox
+  - name: 'Plataforma: operador do ACS'
+    deployment:
+      scope:
+        namespace: rhacs-operator
+  - name: 'Plataforma: ACM'
+    deployment:
+      scope:
+        namespace: open-cluster-management.*
+  - name: 'Plataforma: multicluster engine'
+    deployment:
+      scope:
+        namespace: multicluster-engine
+  - name: 'Plataforma: Hive'
+    deployment:
+      scope:
+        namespace: hive
+  - name: 'Plataforma: HyperShift (ACM)'
+    deployment:
+      scope:
+        namespace: hypershift
+  enforcementActions: []
