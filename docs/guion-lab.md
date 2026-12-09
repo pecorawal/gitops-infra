@@ -73,9 +73,12 @@ el `GitOpsCluster` de ACM y la Application raíz `puc-lab-root` (App of Apps).
 Desde aquí, **todo lo demás sale de Git**.
 
 ```bash
-oc get applications -n openshift-gitops -l '!puc-lab/app' | grep puc-lab
-oc get applications -n openshift-gitops -l puc-lab/entorno=dev
+# usar el nombre completo: "applications" a secas resuelve al CRD de Application de ACM
+oc get applications.argoproj.io -n openshift-gitops | grep -E 'puc-lab|-dev|-prod'
 ```
+
+Esperado: `puc-lab-root` y `puc-lab-cicd` *Synced/Healthy*; `pagamentos-api-dev` y `checkout-frontend-dev`
+*Synced/Progressing* con `ImagePullBackOff` (tag `sin-build`) hasta el primer build.
 
 ### 0.4 Secrets (fuera de Git) y webhooks
 
