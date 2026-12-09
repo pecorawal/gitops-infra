@@ -1,0 +1,6 @@
+# Entorno de desarrollo: corre en el propio hub (destino in-cluster de Argo CD)
+entorno: dev
+cluster: in-cluster
+namespace: puc-lab-dev
+# dev sigue la punta de la rama lab del repo de cada aplicación (chart incluido)
+chartRevision: lab

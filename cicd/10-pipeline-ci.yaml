@@ -1,0 +1,183 @@
+# ---------------------------------------------------------------------------
+#  PIPELINE DE CI REUTILIZABLE (sirve para las dos aplicaciones Node.js)
+#
+#  clonar -> version -> pruebas -> construir-imagen -> [escaneo-acs] -> actualizar-gitops
+#
+#  Termina con un COMMIT en el repo GitOps (values-dev.yaml). El pipeline NUNCA
+#  despliega directamente: quien despliega es Argo CD al ver el commit.
+#
+#  Secrets MONTADOS como workspaces (creados fuera de Git, ver scripts/crear-secrets.sh):
+#    git-credenciales       -> .git-credentials + .gitconfig (token GitHub)
+#    registro-credenciales  -> .dockerconfigjson (robot de Quay con permiso de escritura)
+#    acs-token (opcional)   -> token de API de RHACS
+# ---------------------------------------------------------------------------
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: ci-nodejs-gitops
+spec:
+  params:
+    - name: APP_NAME
+      description: Nombre de la aplicación (= carpeta values/<APP_NAME> en GitOps)
+    - name: GIT_URL
+      description: Repositorio del código fuente
+    - name: GIT_REVISION
+      default: lab
+    - name: IMAGE_REPO
+      default: registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io/puc-lab
+    - name: GITOPS_REPO_URL
+      default: https://github.com/pecorawal/gitops-infra.git
+    - name: GITOPS_REVISION
+      default: lab
+    - name: ACS_ENABLED
+      description: '"true" para ejecutar roxctl image check (requiere el Secret acs-api-token)'
+      default: "false"
+    - name: ACS_CENTRAL_ENDPOINT
+      default: central-stackrox.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io:443
+  workspaces:
+    - name: source
+    - name: git-credenciales
+    - name: registro-credenciales
+    - name: acs-token
+      optional: true
+  results:
+    - name: IMAGEN
+      value: $(tasks.construir-imagen.results.IMAGE_URL)@$(tasks.construir-imagen.results.IMAGE_DIGEST)
+    - name: TAG
+      value: $(tasks.version.results.tag)
+  tasks:
+    # 1) Clona el código (task oficial de OpenShift Pipelines, vía cluster resolver)
+    - name: clonar
+      taskRef:
+        resolver: cluster
+        params:
+          - { name: kind, value: task }
+          - { name: name, value: git-clone }
+          - { name: namespace, value: openshift-pipelines }
+      params:
+        - { name: URL, value: $(params.GIT_URL) }
+        - { name: REVISION, value: $(params.GIT_REVISION) }
+      workspaces:
+        - { name: output, workspace: source }
+        - { name: basic-auth, workspace: git-credenciales }
+
+    # 2) Tag inmutable de la imagen = SHA corto del commit (trazabilidad commit <-> imagen)
+    - name: version
+      runAfter: [clonar]
+      params:
+        - { name: COMMIT, value: $(tasks.clonar.results.COMMIT) }
+      taskSpec:
+        params:
+          - name: COMMIT
+        results:
+          - name: tag
+        steps:
+          - name: sha-corto
+            image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+            script: |
+              #!/bin/sh
+              TAG=$(echo -n "$(params.COMMIT)" | cut -c1-7)
+              echo "Tag de la imagen: $TAG"
+              echo -n "$TAG" > $(results.tag.path)
+
+    # 3) Pruebas unitarias (npm test). Si fallan, el pipeline se detiene: no hay imagen.
+    - name: pruebas
+      runAfter: [clonar]
+      workspaces:
+        - { name: source, workspace: source }
+      taskSpec:
+        workspaces:
+          - name: source
+        steps:
+          - name: npm-test
+            image: registry.access.redhat.com/ubi9/nodejs-20:latest
+            script: |
+              #!/bin/bash
+              set -euo pipefail
+              # Copiamos a /tmp para no depender del dueño de los archivos del workspace
+              cp -r $(workspaces.source.path) /tmp/app && cd /tmp/app
+              npm install --no-audit --no-fund
+              npm test
+
+    # 4) Build + push de la imagen al Quay del hub con Buildah (sin daemon Docker)
+    - name: construir-imagen
+      runAfter: [pruebas, version]
+      taskRef:
+        resolver: cluster
+        params:
+          - { name: kind, value: task }
+          - { name: name, value: buildah }
+          - { name: namespace, value: openshift-pipelines }
+      params:
+        - { name: IMAGE, value: "$(params.IMAGE_REPO)/$(params.APP_NAME):$(tasks.version.results.tag)" }
+        - { name: DOCKERFILE, value: ./Dockerfile }
+        - { name: CONTEXT, value: . }
+      workspaces:
+        - { name: source, workspace: source }
+        - { name: dockerconfig, workspace: registro-credenciales }
+
+    # 5) (Opcional) Política de seguridad de la imagen con Red Hat Advanced Cluster Security
+    - name: escaneo-acs
+      runAfter: [construir-imagen]
+      when:
+        - input: $(params.ACS_ENABLED)
+          operator: in
+          values: ["true"]
+      params:
+        - { name: IMAGEN, value: "$(tasks.construir-imagen.results.IMAGE_URL)@$(tasks.construir-imagen.results.IMAGE_DIGEST)" }
+        - { name: ENDPOINT, value: $(params.ACS_CENTRAL_ENDPOINT) }
+      workspaces:
+        - { name: acs-token, workspace: acs-token }
+      taskSpec:
+        params:
+          - name: IMAGEN
+          - name: ENDPOINT
+        workspaces:
+          - name: acs-token
+        steps:
+          - name: roxctl-image-check
+            image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+            script: |
+              #!/bin/sh
+              set -e
+              export ROX_API_TOKEN=$(cat $(workspaces.acs-token.path)/token)
+              curl -sSfL -H "Authorization: Bearer $ROX_API_TOKEN" \
+                "https://$(params.ENDPOINT)/api/cli/download/roxctl-linux" -o /tmp/roxctl
+              chmod +x /tmp/roxctl
+              /tmp/roxctl image check -e "$(params.ENDPOINT)" --image "$(params.IMAGEN)" --output table
+
+    # 6) Commit en el repo GitOps: values/<app>/values-dev.yaml -> image.tag = <sha>
+    - name: actualizar-gitops
+      runAfter: [construir-imagen, escaneo-acs]
+      taskRef:
+        resolver: cluster
+        params:
+          - { name: kind, value: task }
+          - { name: name, value: git-cli }
+          - { name: namespace, value: openshift-pipelines }
+      workspaces:
+        - { name: source, workspace: source }
+        - { name: basic-auth, workspace: git-credenciales }
+      params:
+        - { name: GIT_USER_NAME, value: "Tekton PUC Lab" }
+        - { name: GIT_USER_EMAIL, value: "tekton@puc-lab.local" }
+        - name: GIT_SCRIPT
+          value: |
+            set -e
+            cd /tmp && rm -rf gitops
+            git clone --depth 20 --branch "$(params.GITOPS_REVISION)" "$(params.GITOPS_REPO_URL)" gitops
+            cd gitops
+            ARCHIVO="values/$(params.APP_NAME)/values-dev.yaml"
+            sed -i -E 's|^([[:space:]]+tag:).*|\1 "$(tasks.version.results.tag)"|' "$ARCHIVO"
+            git --no-pager diff
+            if git diff --quiet; then
+              echo "La tag ya estaba en $ARCHIVO: nada que commitear"
+            else
+              git add "$ARCHIVO"
+              git commit -m "dev: $(params.APP_NAME) -> $(tasks.version.results.tag) [tekton $(context.pipelineRun.name)]"
+              # Reintento por si el otro pipeline hizo push al mismo tiempo
+              for i in 1 2 3; do
+                git push origin "HEAD:$(params.GITOPS_REVISION)" && break
+                git pull --rebase origin "$(params.GITOPS_REVISION)"
+              done
+            fi

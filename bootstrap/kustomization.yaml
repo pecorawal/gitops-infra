@@ -1,0 +1,10 @@
+# Aplicar UNA sola vez en el hub, como cluster-admin:
+#   oc apply -k bootstrap/
+# A partir de aquí todo se gestiona desde Git (App of Apps: puc-lab-root).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - 00-namespaces.yaml
+  - 01-appproject.yaml
+  - 02-acm-gitopscluster.yaml
+  - 03-root-app.yaml

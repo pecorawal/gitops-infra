@@ -1,0 +1,18 @@
+# Namespaces del hub. La etiqueta managed-by hace que el operador de OpenShift
+# GitOps dé permisos a la instancia openshift-gitops dentro del namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: puc-lab-cicd            # CI: pipelines de Tekton, triggers, secrets de CI
+  labels:
+    argocd.argoproj.io/managed-by: openshift-gitops
+    puc-lab/rol: cicd
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: puc-lab-dev             # CD: entorno de desarrollo (en el propio hub)
+  labels:
+    argocd.argoproj.io/managed-by: openshift-gitops
+    puc-lab/rol: entorno
+    puc-lab/entorno: dev

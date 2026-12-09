@@ -1,0 +1,51 @@
+# ---------------------------------------------------------------------------
+#  ACM <-> Argo CD
+#  El GitOpsCluster registra en Argo CD (como Secret de cluster) todo
+#  ManagedCluster que la Placement seleccione. Seleccionamos los clusters
+#  que tengan la etiqueta puc-lab/entorno (ej.: el cluster de producción).
+#
+#  Para incorporar el cluster de producción, después de importarlo en ACM:
+#    oc label managedcluster <NOMBRE_CLUSTER_PROD> puc-lab/entorno=prod
+#  y verificar:
+#    oc get secret -n openshift-gitops -l apps.open-cluster-management.io/acm-cluster=true
+#
+#  El entorno dev vive en el propio hub y usa el destino "in-cluster" de Argo CD.
+# ---------------------------------------------------------------------------
+apiVersion: cluster.open-cluster-management.io/v1beta2
+kind: ManagedClusterSetBinding
+metadata:
+  name: global
+  namespace: openshift-gitops
+spec:
+  clusterSet: global
+---
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata:
+  name: puc-lab-clusters
+  namespace: openshift-gitops
+spec:
+  clusterSets:
+    - global
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchExpressions:
+            - key: puc-lab/entorno
+              operator: Exists
+            - key: local-cluster
+              operator: DoesNotExist
+---
+apiVersion: apps.open-cluster-management.io/v1beta1
+kind: GitOpsCluster
+metadata:
+  name: puc-lab
+  namespace: openshift-gitops
+spec:
+  argoServer:
+    cluster: local-cluster
+    argoNamespace: openshift-gitops
+  placementRef:
+    kind: Placement
+    apiVersion: cluster.open-cluster-management.io/v1beta1
+    name: puc-lab-clusters

@@ -1,0 +1,20 @@
+# App of Apps: Argo CD lee argocd/ de este repositorio (rama lab) y crea
+# el resto (CI en el hub + ApplicationSet de las aplicaciones).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: puc-lab-root
+  namespace: openshift-gitops
+spec:
+  project: puc-lab
+  source:
+    repoURL: https://github.com/pecorawal/gitops-infra.git
+    targetRevision: lab
+    path: argocd
+  destination:
+    name: in-cluster
+    namespace: openshift-gitops
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,0 +1,30 @@
+# AppProject: el "contrato" de seguridad del lab en Argo CD.
+# Qué repositorios se pueden usar y hacia qué clusters/namespaces se puede desplegar.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: puc-lab
+  namespace: openshift-gitops
+spec:
+  description: Lab PUC Chile - ciclo completo CI/CD + GitOps
+  sourceRepos:
+    - https://github.com/pecorawal/gitops-infra.git
+    - https://github.com/pecorawal/checkout-frontend-app-gitops.git
+    - https://github.com/pecorawal/pagamentos-api-app-gitops.git
+  destinations:
+    - name: in-cluster
+      namespace: openshift-gitops     # solo las Applications/ApplicationSets del lab
+    - name: in-cluster
+      namespace: puc-lab-cicd
+    - name: in-cluster
+      namespace: puc-lab-dev
+    - name: '*'                        # clusters gestionados por ACM (prod)
+      namespace: puc-lab-prod
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding         # EventListener de Tekton Triggers
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'

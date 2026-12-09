@@ -1,0 +1,65 @@
+# ---------------------------------------------------------------------------
+#  PROMOCIÓN A PRODUCCIÓN (GitOps puro)
+#
+#  Toma la tag que está corriendo en DEV y abre un Pull Request en el repo
+#  GitOps cambiando values/<app>/values-prod.yaml. La PRODUCCIÓN cambia solo
+#  cuando una persona revisa y hace MERGE del PR: Argo CD sincroniza el cluster
+#  de prod (gestionado por ACM). Misma imagen (mismo digest) en dev y prod.
+#
+#  tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=pagamentos-api \
+#     -w name=source,emptyDir= -w name=git-credenciales,secret=git-credenciales --showlog
+# ---------------------------------------------------------------------------
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: promocion-prod
+spec:
+  params:
+    - name: APP_NAME
+    - name: GITOPS_REPO_URL
+      default: https://github.com/pecorawal/gitops-infra.git
+    - name: GITOPS_REVISION
+      default: lab
+    - name: GITHUB_REPO
+      description: owner/repo del repositorio GitOps (para la API de GitHub)
+      default: pecorawal/gitops-infra
+  workspaces:
+    - name: source
+    - name: git-credenciales
+  tasks:
+    - name: abrir-pull-request
+      taskRef:
+        resolver: cluster
+        params:
+          - { name: kind, value: task }
+          - { name: name, value: git-cli }
+          - { name: namespace, value: openshift-pipelines }
+      workspaces:
+        - { name: source, workspace: source }
+        - { name: basic-auth, workspace: git-credenciales }
+      params:
+        - { name: GIT_USER_NAME, value: "Tekton PUC Lab" }
+        - { name: GIT_USER_EMAIL, value: "tekton@puc-lab.local" }
+        - name: GIT_SCRIPT
+          value: |
+            set -e
+            APP="$(params.APP_NAME)"
+            BASE="$(params.GITOPS_REVISION)"
+            cd /tmp && rm -rf gitops
+            git clone --branch "$BASE" "$(params.GITOPS_REPO_URL)" gitops && cd gitops
+            TAG=$(sed -n -E 's/^[[:space:]]+tag:[[:space:]]*"?([^"]*)"?.*/\1/p' "values/$APP/values-dev.yaml")
+            [ -n "$TAG" ] && [ "$TAG" != "sin-build" ] || { echo "No hay build en dev para $APP"; exit 1; }
+            RAMA="promocion/$APP-$TAG"
+            echo "Promoviendo $APP:$TAG a producción en la rama $RAMA"
+            git checkout -b "$RAMA"
+            sed -i -E "s|^([[:space:]]+tag:).*|\1 \"$TAG\"|" "values/$APP/values-prod.yaml"
+            if git diff --quiet; then echo "Prod ya está en $TAG"; else
+              git commit -am "prod: promover $APP a $TAG"
+              git push -f origin "$RAMA"
+              # Token leído del Secret MONTADO (workspace basic-auth), nunca de Git
+              TOKEN=$(sed -E 's#https://[^:]+:([^@]+)@.*#\1#' "$WORKSPACES_BASIC_AUTH_PATH/.git-credentials" | head -1)
+              curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/$(params.GITHUB_REPO)/pulls" \
+                -d "{\"title\":\"prod: promover $APP a $TAG\",\"head\":\"$RAMA\",\"base\":\"$BASE\",\"body\":\"Promoción generada por Tekton ($(context.pipelineRun.name)). La imagen $TAG ya fue validada en DEV. Al hacer merge, Argo CD despliega en PROD.\"}" \
+                | sed -n -E 's/.*"html_url": "([^"]*\/pull\/[0-9]+)".*/Pull Request: \1/p'
+            fi

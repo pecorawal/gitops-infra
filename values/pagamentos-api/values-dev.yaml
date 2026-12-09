@@ -1,0 +1,9 @@
+# pagamentos-api - entorno DEV (hub)
+entorno: dev
+replicaCount: 1
+image:
+  repository: registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io/puc-lab/pagamentos-api
+  # >>> Actualizado AUTOMÁTICAMENTE por el pipeline ci-nodejs-gitops (tarea actualizar-gitops) <<<
+  tag: "sin-build"
+imagePullSecrets:
+  - name: quay-pull

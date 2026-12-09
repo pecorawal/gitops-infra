@@ -1,0 +1,19 @@
+# pagamentos-api - entorno PROD (cluster gestionado por ACM)
+entorno: prod
+replicaCount: 2
+image:
+  repository: registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io/puc-lab/pagamentos-api
+  # >>> Actualizado SOLO por Pull Request de promoción (pipeline promocion-prod) <<<
+  tag: "sin-promocion"
+imagePullSecrets:
+  - name: quay-pull
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 384Mi

@@ -1,0 +1,116 @@
+# ---------------------------------------------------------------------------
+#  WEBHOOK DE GITHUB -> PIPELINERUN
+#  push a la rama "lab" de un repo de aplicación => ci-nodejs-gitops
+#  El interceptor "github" valida la firma HMAC con el Secret github-webhook-secret.
+# ---------------------------------------------------------------------------
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: github-push
+spec:
+  params:
+    - name: GIT_URL
+      value: $(body.repository.clone_url)
+    - name: GIT_REVISION
+      value: $(body.after)
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: ci-nodejs-gitops
+spec:
+  params:
+    - name: APP_NAME
+    - name: GIT_URL
+    - name: GIT_REVISION
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: $(tt.params.APP_NAME)-ci-
+        labels:
+          puc-lab/app: $(tt.params.APP_NAME)
+      spec:
+        pipelineRef:
+          name: ci-nodejs-gitops
+        taskRunTemplate:
+          serviceAccountName: pipeline
+        params:
+          - { name: APP_NAME, value: $(tt.params.APP_NAME) }
+          - { name: GIT_URL, value: $(tt.params.GIT_URL) }
+          - { name: GIT_REVISION, value: $(tt.params.GIT_REVISION) }
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes: [ReadWriteOnce]
+                resources:
+                  requests:
+                    storage: 1Gi
+          - name: git-credenciales
+            secret:
+              secretName: git-credenciales
+          - name: registro-credenciales
+            secret:
+              secretName: quay-robot
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: puc-lab-github
+spec:
+  serviceAccountName: puc-lab-triggers
+  triggers:
+    - name: pagamentos-api
+      interceptors:
+        - ref: { name: github, kind: ClusterInterceptor }
+          params:
+            - name: secretRef
+              value: { secretName: github-webhook-secret, secretKey: secretToken }
+            - name: eventTypes
+              value: ["push"]
+        - ref: { name: cel, kind: ClusterInterceptor }
+          params:
+            - name: filter
+              value: "body.ref == 'refs/heads/lab' && body.repository.name == 'pagamentos-api-app-gitops'"
+      bindings:
+        - ref: github-push
+        - name: APP_NAME
+          value: pagamentos-api
+      template:
+        ref: ci-nodejs-gitops
+    - name: checkout-frontend
+      interceptors:
+        - ref: { name: github, kind: ClusterInterceptor }
+          params:
+            - name: secretRef
+              value: { secretName: github-webhook-secret, secretKey: secretToken }
+            - name: eventTypes
+              value: ["push"]
+        - ref: { name: cel, kind: ClusterInterceptor }
+          params:
+            - name: filter
+              value: "body.ref == 'refs/heads/lab' && body.repository.name == 'checkout-frontend-app-gitops'"
+      bindings:
+        - ref: github-push
+        - name: APP_NAME
+          value: checkout-frontend
+      template:
+        ref: ci-nodejs-gitops
+---
+# URL pública del webhook: https://<host de esta Route>
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: puc-lab-webhook
+  labels:
+    app.kubernetes.io/part-of: puc-lab
+spec:
+  to:
+    kind: Service
+    name: el-puc-lab-github
+  port:
+    targetPort: http-listener
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

@@ -1,0 +1,21 @@
+# La propia plataforma de CI (Pipelines, Triggers, RBAC) también es GitOps:
+# Argo CD sincroniza cicd/ en el namespace puc-lab-cicd del hub.
+# Los Secrets NO están en Git: se crean con scripts/crear-secrets.sh
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: puc-lab-cicd
+  namespace: openshift-gitops
+spec:
+  project: puc-lab
+  source:
+    repoURL: https://github.com/pecorawal/gitops-infra.git
+    targetRevision: lab
+    path: cicd
+  destination:
+    name: in-cluster
+    namespace: puc-lab-cicd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

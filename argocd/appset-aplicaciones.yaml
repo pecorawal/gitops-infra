@@ -1,0 +1,68 @@
+# ---------------------------------------------------------------------------
+#  Una Application por (aplicación x entorno)
+#
+#  matrix = entornos/*/config.yaml  x  lista de aplicaciones
+#    -> pagamentos-api-dev, checkout-frontend-dev, pagamentos-api-prod, ...
+#
+#  Cada Application es MULTI-SOURCE:
+#    1) el chart Helm vive en el repo de la aplicación (chart/<app>), en la
+#       revisión indicada por el entorno (dev: rama lab / prod: tag fijo)
+#    2) los valores del entorno viven en ESTE repo (values/<app>/values-<entorno>.yaml)
+#       y se referencian como $values
+#
+#  Agregar un entorno = crear entornos/<nombre>/config.yaml + values-<nombre>.yaml
+# ---------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: puc-lab-aplicaciones
+  namespace: openshift-gitops
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: https://github.com/pecorawal/gitops-infra.git
+              revision: lab
+              files:
+                - path: entornos/*/config.yaml
+          - list:
+              elements:
+                - app: pagamentos-api
+                  repo: https://github.com/pecorawal/pagamentos-api-app-gitops.git
+                - app: checkout-frontend
+                  repo: https://github.com/pecorawal/checkout-frontend-app-gitops.git
+  template:
+    metadata:
+      name: '{{ .app }}-{{ .entorno }}'
+      labels:
+        puc-lab/app: '{{ .app }}'
+        puc-lab/entorno: '{{ .entorno }}'
+    spec:
+      project: puc-lab
+      sources:
+        - repoURL: '{{ .repo }}'
+          targetRevision: '{{ .chartRevision }}'
+          path: 'chart/{{ .app }}'
+          helm:
+            releaseName: '{{ .app }}'
+            valueFiles:
+              - '$values/values/{{ .app }}/values-{{ .entorno }}.yaml'
+        - repoURL: https://github.com/pecorawal/gitops-infra.git
+          targetRevision: lab
+          ref: values
+      destination:
+        name: '{{ .cluster }}'
+        namespace: '{{ .namespace }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        managedNamespaceMetadata:
+          labels:
+            argocd.argoproj.io/managed-by: openshift-gitops
+            puc-lab/entorno: '{{ .entorno }}'
+        syncOptions:
+          - CreateNamespace=true
