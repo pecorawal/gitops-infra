@@ -7,7 +7,7 @@ aplicaciones viven en sus propios repositorios (multi-repo):
 - [pagamentos-api-app-gitops@lab](https://github.com/pecorawal/pagamentos-api-app-gitops/tree/lab)
 - [checkout-frontend-app-gitops@lab](https://github.com/pecorawal/checkout-frontend-app-gitops/tree/lab)
 
-👉 **Guion paso a paso:** [docs/guion-lab.md](docs/guion-lab.md)
+👉 **Demo de 45 min:** [docs/guion-demo.md](docs/guion-demo.md) (ES) · [docs/roteiro-demo.md](docs/roteiro-demo.md) (PT) — **Lab completo:** [docs/guion-lab.md](docs/guion-lab.md)
 
 ```
 bootstrap/            se aplica UNA vez (oc apply -k bootstrap/): namespaces, AppProject,

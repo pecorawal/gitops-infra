@@ -227,7 +227,8 @@ Notar también: prod usa el chart en el tag **`v1.1.0`** (fijo) y 2 réplicas + 
 ## Parte 8 — Rollback (5 min)
 
 ```bash
-git revert --no-edit <commit-del-merge> && git push origin lab
+git revert --no-edit -m 1 <commit-del-merge> && git push origin lab
+# -m 1 para merge commit; sin -m 1 si el PR se hizo con squash
 ```
 
 Argo CD vuelve prod a la versión anterior. El historial de Git **es** el historial de despliegues (auditoría).

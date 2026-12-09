@@ -1,0 +1,115 @@
+# Guion de la demo — Red Hat GitOps (45 min + 15 min de preguntas)
+
+**Mensaje central:** el desarrollador solo hace commit; la plataforma prueba, construye, publica y
+despliega, y todo cambio queda en Git.
+
+| Bloque | Tiempo | Diapositivas |
+|---|---|---|
+| Apertura y agenda | 0:00 – 2:00 | 1–2 |
+| Metodología: multirepo, flujo, repos, Helm, ACM | 2:00 – 13:30 | 3–8 |
+| Plataforma: secretos, pipeline, promoción | 13:30 – 18:00 | 9–11 |
+| **Demo en vivo** | **18:00 – 43:00** | 12 |
+| Cierre | 43:00 – 45:00 | 13–14 |
+| Preguntas | 45:00 – 60:00 | 14 |
+
+> La versión larga, para que los alumnos repitan el lab paso a paso, está en [`guion-lab.md`](guion-lab.md).
+
+---
+
+## Antes de la presentación (D-1, checklist)
+
+Toda la preparación está en la **Parte 0** de `guion-lab.md`. Para la demo, verificar:
+
+- [ ] `crear-secrets.sh hub` y `crear-secrets.sh webhook` ejecutados; webhook con entrega `200` en GitHub.
+- [ ] Primer build hecho: `pagamentos-api-dev` y `checkout-frontend-dev` **Synced/Healthy**.
+- [ ] Cluster de prod etiquetado con `puc-lab/entorno=prod`, `entornos/prod/config.yaml` activo y
+      `crear-secrets.sh prod <ctx>` ejecutado; apps de prod generadas (con tag `sin-promocion`).
+- [ ] Clon local de `pagamentos-api-app-gitops` en la rama `lab`, terminal con letra grande.
+- [ ] Pestañas abiertas: GitHub (3 repos), consola OpenShift → Pipelines, Argo CD, frontend dev y prod.
+
+```bash
+oc get applications.argoproj.io -n openshift-gitops      # "applications" a secas es el CRD de ACM
+oc get route checkout-frontend -n puc-lab-dev -o jsonpath='https://{.spec.host}{"\n"}'
+```
+
+---
+
+## Demo (25 min)
+
+### 1 · Recorrido: repos y ApplicationSet (3 min)
+
+- `pagamentos-api@lab`: `server.js`, `test/`, `Dockerfile`, `chart/`.
+- `gitops-infra@lab`: `values/pagamentos-api/values-dev.yaml` (la tag) y `argocd/appset-aplicaciones.yaml`.
+- Argo CD: las Applications `<app>-dev` y `<app>-prod` generadas por el ApplicationSet.
+
+### 2 · Commit → pipeline → dev (8 min)
+
+```bash
+cd pagamentos-api-app-gitops
+sed -i "s/Pago procesado con éxito/Pago aprobado - ¡Hola PUC Chile!/" server.js
+git commit -am "feat: mensaje para PUC" && git push origin lab
+tkn pipelinerun logs -f --last -n puc-lab-cicd
+```
+
+Mostrar en orden: PipelineRun en la consola → imagen nueva en Quay → commit del bot
+`dev: pagamentos-api -> <sha>` en `gitops-infra` → Argo CD sincroniza (forzar *Refresh*) →
+el frontend de dev (barra azul) muestra el mensaje y la versión `<sha>`.
+
+> **Plan B** (si el webhook no llega):
+> `oc create -n puc-lab-cicd -f https://raw.githubusercontent.com/pecorawal/pagamentos-api-app-gitops/lab/ci/pipelinerun-manual.yaml`
+
+### 3 · Prueba rota: nada se despliega (3 min, opcional si falta tiempo)
+
+```bash
+sed -i "s/estado: 'Aprobado'/estado: 'Rechazado'/" server.js
+git commit -am "bug: estado incorrecto" && git push origin lab
+```
+
+El pipeline falla en `pruebas`: no hay imagen, no hay commit en GitOps, dev no cambia.
+Revertir sin esperar: `git revert --no-edit HEAD && git push origin lab`.
+
+### 4 · Rotación del Secret sin reinicio (3 min)
+
+```bash
+oc get pods -n puc-lab-dev                       # anotar RESTARTS
+./scripts/crear-secrets.sh rotar puc-lab-dev     # ingresar un valor nuevo (sin eco)
+```
+
+Refrescar el frontend durante ~1 min: la **huella** cambia y los pods son los mismos.
+
+### 5 · Drift y self-heal (2 min)
+
+```bash
+oc scale deploy/checkout-frontend -n puc-lab-dev --replicas=5
+oc get deploy checkout-frontend -n puc-lab-dev -w
+```
+
+Argo CD vuelve a 1 réplica: *el cluster no se administra a mano, se administra el repositorio*.
+
+### 6 · Promoción a prod por PR (4 min)
+
+```bash
+tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=pagamentos-api \
+  -w name=source,emptyDir= -w name=git-credenciales,secret=git-credenciales --showlog
+```
+
+Abrir el PR en `gitops-infra`: el diff es **una línea** (la tag). Merge → Argo CD sincroniza el
+cluster de prod → el frontend de prod (barra verde) muestra **la misma versión** que dev.
+
+> Para ganar tiempo: promover `checkout-frontend` antes de la presentación y en vivo solo `pagamentos-api`.
+
+### 7 · Rollback con git revert (2 min)
+
+```bash
+git -C gitops-infra pull && git -C gitops-infra revert --no-edit -m 1 <commit-del-merge> && git -C gitops-infra push origin lab
+```
+
+`-m 1` aplica a PR con *merge commit*; si el PR se hizo con *squash*, quitar `-m 1`.
+Prod vuelve a la versión anterior. El historial de Git **es** el historial de despliegues.
+
+---
+
+## Después de la demo
+
+Cierre (diapositivas 13–14) y preguntas. Si alguien pregunta por gestión externa de secretos o por
+seguridad de la imagen en el pipeline, se tratan como próximos pasos (fuera del alcance de hoy).
