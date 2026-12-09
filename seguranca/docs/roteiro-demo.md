@@ -43,11 +43,13 @@ mede e gera evidência — em todos os clusters, sem virar gargalo da entrega.*
      oc apply -f seguranca/demo-apps/pagamentos-demo/00-namespace.yaml
      ```
    - **Credenciais:** token em *Platform Configuration › Integrations › API Token* (papel
-     *Continuous Integration* para o gate, *Analyst* para o script de KPIs). Em laboratório, a senha
-     do admin também serve (`ROX_ADMIN_PASSWORD`, secret `central-htpasswd` em `rhacs-operator`).
+     *Continuous Integration* para o gate, *Analyst* para o script de KPIs). Os scripts **perguntam**
+     o endpoint e o token com `read -s`: nada aparece na tela, no histórico do shell ou em `ps`.
+     Em laboratório, Enter em branco no token pede a senha do admin (secret `central-htpasswd` em
+     `rhacs-operator`). Não exporte senha no terminal.
    - **Teste os três resultados possíveis:**
      ```bash
-     export ROX_ENDPOINT=central-rhacs-operator.apps.<cluster>:443 ROX_API_TOKEN=<token>
+     # o script pergunta o endpoint e o token (sem eco) a cada execução
      # ROX_CLUSTER é lido do SecuredCluster via oc; defina se não estiver logado no cluster
      ./seguranca/pipeline/roxctl-check.sh; echo "exit=$?"                     # BARRADA  (exit 1)
      ./seguranca/pipeline/roxctl-check.sh registry.access.redhat.com/ubi9/ubi-minimal:9.8; echo "exit=$?"  # APROVADA (exit 0)
@@ -89,15 +91,13 @@ mede e gera evidência — em todos os clusters, sem virar gargalo da entrega.*
    véspera: a primeira varredura leva alguns minutos e você quer resultado pronto.
 9. **Linha de base dos KPIs:**
    ```bash
-   export ROX_ENDPOINT=central-rhacs-operator.apps.<hub>:443
-   export ROX_API_TOKEN=<API Token do ACS com papel Analyst>
    export OC_CONTEXT=<contexto do hub no kubeconfig>   # só se o oc atual não for o hub
-   ./seguranca/kpis/coletar-kpis.sh --csv > antes.csv
+   ./seguranca/kpis/coletar-kpis.sh --csv > antes.csv  # pergunta endpoint e token; o CSV sai limpo
    ```
    - **Token:** precisa ser um *API Token* do ACS com papel **Analyst**. Token com papel
      *Continuous Integration* recebe 403 em alertas, clusters e políticas. Token do OpenShift
      (`oc whoami -t`, `sha256~…`) não é aceito pelo Central. O script avisa e para nos dois casos.
-     Em laboratório, `ROX_ADMIN_PASSWORD` também funciona.
+     Em laboratório, Enter em branco no token pede a senha do admin (também sem eco).
    - **Hub:** RSK-01, RSK-02 e EST-03 leem do ACM. Se o `oc` estiver em outro cluster (ex.: depois de
      um `oc login` no ROSA), o script avisa e esses três saem `n/d`. Use `OC_CONTEXT`.
    - **Escopo:** violações em namespaces de plataforma (`openshift-*`, `kube-*`, ACM/MCE, `stackrox`…)
@@ -129,7 +129,8 @@ mede e gera evidência — em todos os clusters, sem virar gargalo da entrega.*
       botão de rescan, e o `roxctl image scan --force` não substitui o cache. Apague o registro e o
       próximo uso reescaneia pela delegação (passo 11):
       ```bash
-      curl -sk -u admin:$ROX_ADMIN_PASSWORD -G -X DELETE "https://$ROX_ENDPOINT/v1/images" \
+      source seguranca/lib/rox-credenciais.sh && rox_credenciais Admin   # pergunta, sem eco
+      rox_curl -sk -G -X DELETE "https://$ROX_ENDPOINT/v1/images" \
         --data-urlencode "query.query=Image:<imagem>" --data-urlencode confirm=true
       ```
 

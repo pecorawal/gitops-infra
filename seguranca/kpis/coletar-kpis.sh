@@ -8,19 +8,18 @@
 #  Requisitos: curl, jq e oc com acesso ao HUB (ACM) — que neste ambiente é
 #  também o cluster do Central (SecurityPolicy em ACS_NS, para o EST-03).
 #
-#    export ROX_ENDPOINT=central-rhacs-operator.apps.<hub>:443
-#    export ROX_API_TOKEN=<token>      # papel Analyst (ou Admin) — ver abaixo
 #    ./coletar-kpis.sh                 # tabela
 #    ./coletar-kpis.sh --csv > kpis-$(date +%F).csv
 #
-#  AUTENTICAÇÃO NO CENTRAL (uma das duas):
-#    ROX_API_TOKEN       token criado em Platform Configuration > Integrations >
-#                        API Token, com papel **Analyst** (leitura de tudo).
-#                        O papel "Continuous Integration" só lê imagens: alertas,
-#                        clusters e políticas voltam 403.
-#                        Token do OpenShift (oc whoami -t, sha256~...) NÃO serve:
-#                        o Central só o aceita se houver auth provider OpenShift.
-#    ROX_ADMIN_PASSWORD  senha do usuário admin (laboratório).
+#  AUTENTICAÇÃO NO CENTRAL: o script PERGUNTA o endpoint e a credencial
+#  (seguranca/lib/rox-credenciais.sh). Token e senha são lidos com 'read -s',
+#  sem eco e sem passar pelo histórico do shell nem pela linha de comando do curl.
+#    API Token           Platform Configuration > Integrations > API Token, papel
+#                        **Analyst** (leitura de tudo). O papel "Continuous
+#                        Integration" só lê imagens: alertas, clusters e políticas
+#                        voltam 403. Token do OpenShift (sha256~...) NÃO serve.
+#    Senha do admin      Enter em branco no token pede a senha (laboratório).
+#  Sem terminal (CI): ROX_ENDPOINT + ROX_API_TOKEN (ou ROX_ADMIN_PASSWORD) via secrets.
 #
 #  Variáveis opcionais:
 #    OC_CONTEXT=<contexto>     contexto do kubeconfig do hub (padrão: o atual)
@@ -38,18 +37,9 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
-: "${ROX_ENDPOINT:?defina ROX_ENDPOINT}"
-ROX_ENDPOINT="${ROX_ENDPOINT#https://}"
-if [[ -n "${ROX_API_TOKEN:-}" ]]; then
-  [[ "$ROX_API_TOKEN" == sha256~* ]] && {
-    echo "ERRO: ROX_API_TOKEN é um token do OpenShift (sha256~...). Use um API Token do ACS" \
-         "com papel Analyst ou ROX_ADMIN_PASSWORD." >&2; exit 2; }
-  AUTH=(-H "Authorization: Bearer $ROX_API_TOKEN")
-elif [[ -n "${ROX_ADMIN_PASSWORD:-}" ]]; then
-  AUTH=(-u "admin:$ROX_ADMIN_PASSWORD")
-else
-  echo "ERRO: defina ROX_API_TOKEN (papel Analyst) ou ROX_ADMIN_PASSWORD" >&2; exit 2
-fi
+# shellcheck source=../lib/rox-credenciais.sh
+source "$(dirname "$0")/../lib/rox-credenciais.sh"
+rox_credenciais Analyst || exit 2
 JANELA_DIAS="${JANELA_DIAS:-30}"
 NS_PROD="${NS_PROD:-pagamentos-demo}"
 ACS_NS="${ACS_NS:-rhacs-operator}"
@@ -65,10 +55,10 @@ DESDE=$(date -u -d "-${JANELA_DIAS} days" +%Y-%m-%dT%H:%M:%SZ)
 # A query vai num único argumento: tem espaço ("Violation State:...") e, sem
 # aspas, o curl recebia o pedaço depois do espaço como se fosse uma URL.
 rox() {
-  local args=(-sk -G "${AUTH[@]}" -o "$TMP" -w '%{http_code}') codigo
+  local args=(-sk -G -o "$TMP" -w '%{http_code}') codigo
   [[ -n "${2:-}" ]] && args+=(--data-urlencode "query=$2")
   [[ "$1" != */v1/*/* ]] && args+=(--data-urlencode "pagination.limit=${LIMITE:-5000}")
-  codigo=$(curl "${args[@]}" "https://$ROX_ENDPOINT$1") || codigo=000
+  codigo=$(rox_curl "${args[@]}" "https://$ROX_ENDPOINT$1") || codigo=000
   if [[ "$codigo" != 200 ]]; then
     echo "AVISO: GET $1 -> HTTP $codigo $(head -c 160 "$TMP" 2>/dev/null)" >&2
     return 1
@@ -84,7 +74,7 @@ declare -a LINHAS
 linha() { LINHAS+=("$1|$2|$3|$4"); }   # id | nome | valor | detalhe
 
 # ── Pré-checagens: falham cedo, com a causa provável ─────────────────────────
-codigo=$(curl -sk -o /dev/null -w '%{http_code}' "${AUTH[@]}" "https://$ROX_ENDPOINT/v1/alerts?pagination.limit=1") || codigo=000
+codigo=$(rox_curl -sk -o /dev/null -w '%{http_code}' "https://$ROX_ENDPOINT/v1/alerts?pagination.limit=1") || codigo=000
 case "$codigo" in
   200) ;;
   000) echo "ERRO: Central inacessível em https://$ROX_ENDPOINT" >&2; exit 2 ;;

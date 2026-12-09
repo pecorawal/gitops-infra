@@ -3,10 +3,13 @@
 #  Demo A · gate de segurança do build, rodado do notebook do apresentador
 #  (o workflow .github/workflows/acs-image-check.yaml chama este mesmo script).
 #
-#    export ROX_ENDPOINT=central-rhacs-operator.apps.<cluster>:443
-#    export ROX_API_TOKEN=<token>          # ou ROX_ADMIN_PASSWORD=<senha do admin>
 #    ./roxctl-check.sh                                   # Log4Shell (padrão) -> BARRADA
 #    ./roxctl-check.sh registry.access.redhat.com/ubi9/ubi-minimal:9.8   -> APROVADA
+#
+#  CREDENCIAIS: o script pergunta o endpoint e o token (papel Continuous
+#  Integration) com 'read -s' — sem eco, fora do histórico do shell. Enter em
+#  branco no token pede a senha do admin. No CI (sem terminal), ROX_ENDPOINT e
+#  ROX_API_TOKEN vêm dos secrets (.github/workflows/acs-image-check.yaml).
 #
 #  CRITÉRIO
 #    O roxctl image check avalia a imagem contra as políticas com estágio BUILD.
@@ -27,10 +30,9 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 IMAGE="${1:-ghcr.io/christophetd/log4shell-vulnerable-app@sha256:6f88430688108e512f7405ac3c73d47f5c370780b94182854ea2cddc6bd59929}"   # Log4Shell
-: "${ROX_ENDPOINT:?defina ROX_ENDPOINT}"
-if [[ -z "${ROX_API_TOKEN:-}" && -z "${ROX_ADMIN_PASSWORD:-}" ]]; then
-  echo "defina ROX_API_TOKEN ou ROX_ADMIN_PASSWORD" >&2; exit 2
-fi
+# shellcheck source=../lib/rox-credenciais.sh
+source "$(dirname "$0")/../lib/rox-credenciais.sh"
+rox_credenciais "Continuous Integration" || exit 2
 ROX_NAMESPACE="${ROX_NAMESPACE:-pagamentos-demo}"
 ROX_CLUSTER="${ROX_CLUSTER:-$(oc get securedclusters.platform.stackrox.io -A \
   -o jsonpath='{.items[0].spec.clusterName}' 2>/dev/null)}"
@@ -40,9 +42,7 @@ fi
 
 if ! command -v roxctl >/dev/null; then
   echo ">> baixando roxctl do Central"
-  if [[ -n "${ROX_API_TOKEN:-}" ]]; then auth=(-H "Authorization: Bearer $ROX_API_TOKEN")
-  else auth=(-u "admin:$ROX_ADMIN_PASSWORD"); fi
-  curl -fsSk "${auth[@]}" "https://$ROX_ENDPOINT/api/cli/download/roxctl-linux" -o ./roxctl \
+  rox_curl -fsSk "https://$ROX_ENDPOINT/api/cli/download/roxctl-linux" -o ./roxctl \
     || { echo "ERRO: não foi possível baixar o roxctl do Central" >&2; exit 2; }
   chmod +x ./roxctl; PATH="$PWD:$PATH"
 fi

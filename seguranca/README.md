@@ -20,9 +20,11 @@ oc apply -f seguranca/argocd/app-acs-policies.yaml            # políticas DEMO 
 oc apply -f seguranca/argocd/app-pagamentos-demo.yaml         # auto-sync; a demo é feita por commits
 ./seguranca/demo-apps/etapa.sh 00                             # estado inicial da fase central
 
-export ROX_ENDPOINT=central-rhacs-operator.apps.<hub>:443 ROX_API_TOKEN=<token>   # Analyst para os KPIs
-./seguranca/pipeline/roxctl-check.sh                          # gate de build
-./seguranca/kpis/coletar-kpis.sh                              # Jornada de Fundação
+# Os scripts perguntam o endpoint do Central e o token (read -s, sem eco).
+# No CI, ROX_ENDPOINT e ROX_API_TOKEN vêm dos secrets.
+./seguranca/pipeline/roxctl-check.sh                          # gate de build (token Continuous Integration)
+./seguranca/kpis/coletar-kpis.sh                              # Jornada de Fundação (token Analyst)
+./seguranca/scorecard/medir-scorecard.py medir --cliente <c> --momento 0   # Scorecard ACS
 ```
 
 | Diretório | Papel |
@@ -32,6 +34,8 @@ export ROX_ENDPOINT=central-rhacs-operator.apps.<hub>:443 ROX_API_TOKEN=<token> 
 | `acm/` | Policies do ACM: cobertura do ACS na frota e varredura PCI-DSS |
 | `argocd/` | Applications apontando para esta branch |
 | `demo-apps/` | `etapa.sh` + `etapas/` (00 inicial, 01–04 uma violação cada, 06 final) e `variacoes/` para tentativas manuais |
+| `lib/` | `rox-credenciais.sh`: pergunta endpoint e token/senha sem eco e entrega ao curl fora da linha de comando |
 | `pipeline/` | gate `roxctl image check` local (o mesmo do workflow do GitHub Actions) |
 | `kpis/` | coleta dos 8 KPIs via API do ACS Central e do ACM |
+| `scorecard/` | **Scorecard ACS**: varre as políticas customizadas do cliente e mede os KPIs no momento 0 (linha de base) e 1; gera a Jornada de Fundação ([README](scorecard/README.md)) |
 | `docs/` | roteiro, falas, objeções e ficha dos KPIs |
