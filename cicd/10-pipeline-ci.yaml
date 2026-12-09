@@ -134,6 +134,7 @@ spec:
           - name: ENDPOINT
         workspaces:
           - name: acs-token
+            optional: true
         steps:
           - name: roxctl-image-check
             image: registry.access.redhat.com/ubi9/ubi-minimal:latest
