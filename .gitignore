@@ -1,0 +1,5 @@
+creds*
+creds/*
+# arquivos locais de outras branches (ex.: .env do ARO HCP)
+devops/
+seguranca/scorecard/medicoes/
