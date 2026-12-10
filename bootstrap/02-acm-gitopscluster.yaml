@@ -5,7 +5,7 @@
 #  que tengan la etiqueta puc-lab/entorno (ej.: el cluster de producción).
 #
 #  Para incorporar el cluster de producción, después de importarlo en ACM:
-#    oc label managedcluster <NOMBRE_CLUSTER_PROD> puc-lab/entorno=prod
+#    oc label managedcluster prod puc-lab/entorno=prod
 #  y verificar:
 #    oc get secret -n openshift-gitops -l apps.open-cluster-management.io/acm-cluster=true
 #

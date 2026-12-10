@@ -189,14 +189,14 @@ Argo CD detecta la diferencia con Git y vuelve a 1 réplica (`selfHeal: true`).
 
 ```bash
 oc get managedclusters                                   # el cluster nuevo ya importado en ACM
-oc label managedcluster <NOMBRE_CLUSTER_PROD> puc-lab/entorno=prod
+oc label managedcluster prod puc-lab/entorno=prod
 oc get secret -n openshift-gitops -l apps.open-cluster-management.io/acm-cluster=true
 ```
 
 El `GitOpsCluster` crea el Secret de cluster en Argo CD. Luego, en `gitops-infra@lab`:
 
 ```bash
-sed -i 's/<NOMBRE_CLUSTER_PROD>/nombre-real/' entornos/prod/config.yaml.pendiente
+sed -i 's/prod/nombre-real/' entornos/prod/config.yaml.pendiente
 git mv entornos/prod/config.yaml.pendiente entornos/prod/config.yaml
 git commit -m "prod: habilitar entorno" && git push origin lab
 ./scripts/crear-secrets.sh prod <contexto-oc-prod>   # quay-pull + credencial de prod
@@ -240,7 +240,7 @@ Argo CD vuelve prod a la versión anterior. El historial de Git **es** el histor
 ```bash
 oc delete application puc-lab-root -n openshift-gitops          # cascada: apps de dev/prod y CI
 oc delete -k bootstrap/
-oc label managedcluster <NOMBRE_CLUSTER_PROD> puc-lab/entorno-
+oc label managedcluster prod puc-lab/entorno-
 ```
 
 ## Problemas frecuentes

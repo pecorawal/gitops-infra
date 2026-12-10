@@ -1,0 +1,7 @@
+# Entorno de producción: cluster ROSA "prod", gestionado por ACM.
+# Llega a Argo CD por el GitOpsCluster (Placement con la etiqueta puc-lab/entorno=prod).
+entorno: prod
+cluster: prod
+namespace: puc-lab-prod
+# prod usa una versión FIJA del chart (tag git), nunca la punta de la rama
+chartRevision: v1.1.0
