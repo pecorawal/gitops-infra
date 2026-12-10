@@ -89,7 +89,7 @@ Argo CD vuelve a 1 réplica: *el cluster no se administra a mano, se administra 
 ### 6 · Promoción a prod por PR (4 min)
 
 ```bash
-tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=pagamentos-api \
+tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=pagamentos-api --use-param-defaults \
   -w name=source,emptyDir= -w name=git-credenciales,secret=git-credenciales --showlog
 ```
 

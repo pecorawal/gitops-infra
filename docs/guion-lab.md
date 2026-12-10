@@ -215,7 +215,7 @@ agregar un entorno = agregar un archivo. Quedan *Degraded* con tag `sin-promocio
 
 ```bash
 for app in pagamentos-api checkout-frontend; do
-  tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=$app \
+  tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=$app --use-param-defaults \
     -w name=source,emptyDir= -w name=git-credenciales,secret=git-credenciales --showlog
 done
 ```
