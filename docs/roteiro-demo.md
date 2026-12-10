@@ -35,6 +35,19 @@ oc get applications.argoproj.io -n openshift-gitops      # só "applications" re
 oc get route checkout-frontend -n puc-lab-dev -o jsonpath='https://{.spec.host}{"\n"}'
 ```
 
+### Reset do `pagamentos-api` em prod (entre ensaios)
+
+```bash
+sed -i -E 's|^([[:space:]]+tag:).*|\1 "sin-promocion"|' values/pagamentos-api/values-prod.yaml
+git commit -am "prod: retirar pagamentos-api (reset demo)" && git push origin lab
+git push origin --delete promocion/pagamentos-api-<tag>      # se sobrou a branch do ensaio
+oc --context <prod> delete deploy pagamentos-api -n puc-lab-prod   # o Argo CD recria sem os pods antigos
+```
+
+Por que apagar o Deployment: com uma tag inexistente, o rolling update mantém os pods
+anteriores no ar (proteção normal). Recriado a partir do Git, fica só a versão sem imagem
+e o frontend de prod volta a mostrar *Error de conexión*.
+
 ---
 
 ## Demo (25 min)
