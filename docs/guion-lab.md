@@ -215,9 +215,9 @@ agregar un entorno = agregar un archivo. Quedan *Degraded* con tag `sin-promocio
 
 ```bash
 for app in pagamentos-api checkout-frontend; do
-  tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=$app --use-param-defaults \
-    -w name=source,emptyDir= -w name=git-credenciales,secret=git-credenciales --showlog
+  tkn pipeline start promocion-prod-$app -n puc-lab-cicd --use-param-defaults --showlog
 done
+# o en la consola: Pipelines → promocion-prod-<app> → Actions → Start → Start
 ```
 
 En GitHub aparecen dos PRs `prod: promover <app> a <sha>`. Revisar el diff (una línea: la tag),

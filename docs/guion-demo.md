@@ -103,16 +103,11 @@ Antes de empezar: el frontend de prod (barra verde) muestra *Error de conexión*
 
 Iniciar la promoción (elegir una opción):
 
-- **Consola:** **Pipelines → Pipelines** → `promocion-prod` → **Actions → Start** y completar:
-  - `APP_NAME` = `pagamentos-api` (los demás parámetros quedan con su valor por defecto)
-  - workspace `source` = **Empty Directory**
-  - workspace `git-credenciales` = **Secret** → `git-credenciales`
-
-  Luego **Start** y seguir el run en el grafo; el log de `abrir-pull-request` muestra el link del PR.
+- **Consola:** **Pipelines → Pipelines** → `promocion-prod-pagamentos-api` → **Actions → Start** → **Start**
+  (sin completar nada: la app ya viene fijada y la credencial se monta del Secret). Seguir el run en el grafo; el log de `abrir-pull-request` muestra el link del PR.
 - **Terminal:**
   ```bash
-  tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=pagamentos-api --use-param-defaults \
-    -w name=source,emptyDir= -w name=git-credenciales,secret=git-credenciales --showlog
+  tkn pipeline start promocion-prod-pagamentos-api -n puc-lab-cicd --use-param-defaults --showlog
   ```
 
 Abrir el PR en `gitops-infra`: el diff es **una línea** (la tag). Merge (*Create a merge commit*) →
