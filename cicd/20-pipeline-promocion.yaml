@@ -6,9 +6,67 @@
 #  cuando una persona revisa y hace MERGE del PR: Argo CD sincroniza el cluster
 #  de prod (gestionado por ACM). Misma imagen (mismo digest) en dev y prod.
 #
-#  tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=pagamentos-api \
-#     -w name=source,emptyDir= -w name=git-credenciales,secret=git-credenciales --showlog
+#  Un Pipeline listo por aplicación (sin workspaces ni parámetros obligatorios):
+#  en la consola, Pipelines → promocion-prod-<app> → Actions → Start → Start.
+#    tkn pipeline start promocion-prod-pagamentos-api    -n puc-lab-cicd --use-param-defaults --showlog
+#    tkn pipeline start promocion-prod-checkout-frontend -n puc-lab-cicd --use-param-defaults --showlog
+#  Genérico (cualquier app):
+#    tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=<app> --use-param-defaults --showlog
+#
+#  La credencial de GitHub es el Secret git-credenciales MONTADO como volumen en
+#  la Task: nunca está en Git ni en los parámetros.
 # ---------------------------------------------------------------------------
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: promocion-prod
+spec:
+  params:
+    - name: APP_NAME
+    - name: GITOPS_REPO_URL
+    - name: GITOPS_REVISION
+    - name: GITHUB_REPO
+  volumes:
+    - name: git-credenciales
+      secret:
+        secretName: git-credenciales
+  steps:
+    - name: abrir-pull-request
+      # misma imagen que la task git-cli de OpenShift Pipelines 1.24 (git + curl)
+      image: registry.redhat.io/openshift-pipelines/pipelines-git-init-rhel9@sha256:c06983889ec1f83a4b82d5c82247c0624c1651081136696a0124a0819eeb124e
+      volumeMounts:
+        - { name: git-credenciales, mountPath: /etc/git-credenciales, readOnly: true }
+      env:
+        - { name: HOME, value: /tmp/home }
+        - { name: APP, value: $(params.APP_NAME) }
+        - { name: BASE, value: $(params.GITOPS_REVISION) }
+        - { name: REPO_URL, value: $(params.GITOPS_REPO_URL) }
+        - { name: GITHUB_REPO, value: $(params.GITHUB_REPO) }
+        - { name: RUN, value: $(context.pipelineRun.name) }
+      script: |
+        #!/usr/bin/env sh
+        set -eu
+        mkdir -p "$HOME"
+        cp /etc/git-credenciales/.git-credentials /etc/git-credenciales/.gitconfig "$HOME/"
+        git config --global user.name  "Tekton PUC Lab"
+        git config --global user.email "tekton@puc-lab.local"
+        cd /tmp && rm -rf gitops
+        git clone --branch "$BASE" "$REPO_URL" gitops && cd gitops
+        TAG=$(sed -n -E 's/^[[:space:]]+tag:[[:space:]]*"?([^"]*)"?.*/\1/p' "values/$APP/values-dev.yaml")
+        [ -n "$TAG" ] && [ "$TAG" != "sin-build" ] || { echo "No hay build en dev para $APP"; exit 1; }
+        RAMA="promocion/$APP-$TAG"
+        echo "Promoviendo $APP:$TAG a producción en la rama $RAMA"
+        git checkout -b "$RAMA"
+        sed -i -E "s|^([[:space:]]+tag:).*|\1 \"$TAG\"|" "values/$APP/values-prod.yaml"
+        if git diff --quiet; then echo "Prod ya está en $TAG: nada que promover"; exit 0; fi
+        git commit -am "prod: promover $APP a $TAG"
+        git push -f origin "$RAMA"
+        TOKEN=$(sed -E 's#https://[^:]+:([^@]+)@.*#\1#' "$HOME/.git-credentials" | head -1)
+        curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+          "https://api.github.com/repos/$GITHUB_REPO/pulls" \
+          -d "{\"title\":\"prod: promover $APP a $TAG\",\"head\":\"$RAMA\",\"base\":\"$BASE\",\"body\":\"Promoción generada por Tekton ($RUN). La imagen $TAG ya fue validada en DEV. Al hacer merge, Argo CD despliega en PROD.\"}" \
+          | sed -n -E 's/.*"html_url": "([^"]*\/pull\/[0-9]+)".*/Pull Request: \1/p'
+---
 apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
@@ -16,50 +74,53 @@ metadata:
 spec:
   params:
     - name: APP_NAME
-    - name: GITOPS_REPO_URL
-      default: https://github.com/pecorawal/gitops-infra.git
-    - name: GITOPS_REVISION
-      default: lab
-    - name: GITHUB_REPO
-      description: owner/repo del repositorio GitOps (para la API de GitHub)
-      default: pecorawal/gitops-infra
-  workspaces:
-    - name: source
-    - name: git-credenciales
+      description: aplicación a promover (pagamentos-api | checkout-frontend)
+    - { name: GITOPS_REPO_URL, default: https://github.com/pecorawal/gitops-infra.git }
+    - { name: GITOPS_REVISION, default: lab }
+    - { name: GITHUB_REPO, default: pecorawal/gitops-infra, description: owner/repo del repositorio GitOps }
   tasks:
     - name: abrir-pull-request
-      taskRef:
-        resolver: cluster
-        params:
-          - { name: kind, value: task }
-          - { name: name, value: git-cli }
-          - { name: namespace, value: openshift-pipelines }
-      workspaces:
-        - { name: source, workspace: source }
-        - { name: basic-auth, workspace: git-credenciales }
+      taskRef: { name: promocion-prod }
       params:
-        - { name: GIT_USER_NAME, value: "Tekton PUC Lab" }
-        - { name: GIT_USER_EMAIL, value: "tekton@puc-lab.local" }
-        - name: GIT_SCRIPT
-          value: |
-            set -e
-            APP="$(params.APP_NAME)"
-            BASE="$(params.GITOPS_REVISION)"
-            cd /tmp && rm -rf gitops
-            git clone --branch "$BASE" "$(params.GITOPS_REPO_URL)" gitops && cd gitops
-            TAG=$(sed -n -E 's/^[[:space:]]+tag:[[:space:]]*"?([^"]*)"?.*/\1/p' "values/$APP/values-dev.yaml")
-            [ -n "$TAG" ] && [ "$TAG" != "sin-build" ] || { echo "No hay build en dev para $APP"; exit 1; }
-            RAMA="promocion/$APP-$TAG"
-            echo "Promoviendo $APP:$TAG a producción en la rama $RAMA"
-            git checkout -b "$RAMA"
-            sed -i -E "s|^([[:space:]]+tag:).*|\1 \"$TAG\"|" "values/$APP/values-prod.yaml"
-            if git diff --quiet; then echo "Prod ya está en $TAG"; else
-              git commit -am "prod: promover $APP a $TAG"
-              git push -f origin "$RAMA"
-              # Token leído del Secret MONTADO (workspace basic-auth), nunca de Git
-              TOKEN=$(sed -E 's#https://[^:]+:([^@]+)@.*#\1#' "$WORKSPACES_BASIC_AUTH_PATH/.git-credentials" | head -1)
-              curl -sS -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
-                "https://api.github.com/repos/$(params.GITHUB_REPO)/pulls" \
-                -d "{\"title\":\"prod: promover $APP a $TAG\",\"head\":\"$RAMA\",\"base\":\"$BASE\",\"body\":\"Promoción generada por Tekton ($(context.pipelineRun.name)). La imagen $TAG ya fue validada en DEV. Al hacer merge, Argo CD despliega en PROD.\"}" \
-                | sed -n -E 's/.*"html_url": "([^"]*\/pull\/[0-9]+)".*/Pull Request: \1/p'
-            fi
+        - { name: APP_NAME, value: $(params.APP_NAME) }
+        - { name: GITOPS_REPO_URL, value: $(params.GITOPS_REPO_URL) }
+        - { name: GITOPS_REVISION, value: $(params.GITOPS_REVISION) }
+        - { name: GITHUB_REPO, value: $(params.GITHUB_REPO) }
+---
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: promocion-prod-pagamentos-api
+spec:
+  params:
+    - { name: APP_NAME, default: pagamentos-api }
+    - { name: GITOPS_REPO_URL, default: https://github.com/pecorawal/gitops-infra.git }
+    - { name: GITOPS_REVISION, default: lab }
+    - { name: GITHUB_REPO, default: pecorawal/gitops-infra }
+  tasks:
+    - name: abrir-pull-request
+      taskRef: { name: promocion-prod }
+      params:
+        - { name: APP_NAME, value: $(params.APP_NAME) }
+        - { name: GITOPS_REPO_URL, value: $(params.GITOPS_REPO_URL) }
+        - { name: GITOPS_REVISION, value: $(params.GITOPS_REVISION) }
+        - { name: GITHUB_REPO, value: $(params.GITHUB_REPO) }
+---
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: promocion-prod-checkout-frontend
+spec:
+  params:
+    - { name: APP_NAME, default: checkout-frontend }
+    - { name: GITOPS_REPO_URL, default: https://github.com/pecorawal/gitops-infra.git }
+    - { name: GITOPS_REVISION, default: lab }
+    - { name: GITHUB_REPO, default: pecorawal/gitops-infra }
+  tasks:
+    - name: abrir-pull-request
+      taskRef: { name: promocion-prod }
+      params:
+        - { name: APP_NAME, value: $(params.APP_NAME) }
+        - { name: GITOPS_REPO_URL, value: $(params.GITOPS_REPO_URL) }
+        - { name: GITOPS_REVISION, value: $(params.GITOPS_REVISION) }
+        - { name: GITHUB_REPO, value: $(params.GITHUB_REPO) }
