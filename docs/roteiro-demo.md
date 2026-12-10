@@ -48,18 +48,28 @@ oc get route checkout-frontend -n puc-lab-dev -o jsonpath='https://{.spec.host}{
 ### 2 · Commit → pipeline → dev (8 min)
 
 ```bash
-cd pagamentos-api-app-gitops
+cd pagamentos-api-app-gitops && git pull
 sed -i "s/Pago procesado con éxito/Pago aprobado - ¡Hola PUC Chile!/" server.js
 git commit -am "feat: mensaje para PUC" && git push origin lab
-tkn pipelinerun logs -f --last -n puc-lab-cicd
 ```
 
-Mostrar em ordem: PipelineRun no console → imagem nova no Quay → commit do bot
+Acompanhar o pipeline (escolha uma opção):
+
+- **Console (recomendado para a plateia):** [console do hub](https://console-openshift-console.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io) →
+  **Pipelines → Pipelines**, projeto `puc-lab-cicd` → aba **PipelineRuns** → abrir o run novo
+  `pagamentos-api-ci-…`. Aparece o grafo das tasks; clique em cada task para ver o log ao vivo.
+- **Terminal:** `tkn pipelinerun logs -f --last -n puc-lab-cicd`
+
+Mostrar em ordem: PipelineRun → imagem nova no Quay → commit do bot
 `dev: pagamentos-api -> <sha>` no `gitops-infra` → Argo CD sincroniza (forçar *Refresh*) →
 o frontend de dev (barra azul) mostra a mensagem e a versão `<sha>`.
 
+> Sugestão: duas abas lado a lado, *PipelineRuns* no console e `pagamentos-api-dev` no Argo CD,
+> para mostrar a passagem de CI para CD sem comandos.
+
 > **Plano B** (se o webhook não chegar):
 > `oc create -n puc-lab-cicd -f https://raw.githubusercontent.com/pecorawal/pagamentos-api-app-gitops/lab/ci/pipelinerun-manual.yaml`
+> (ou no console: aba **PipelineRuns** → menu ⋮ do run `pagamentos-api-ci-manual-…` → **Rerun**; constrói a ponta da `lab`).
 
 ### 3 · Teste quebrado: nada é implantado (3 min, opcional se faltar tempo)
 
@@ -91,15 +101,26 @@ O Argo CD volta para 1 réplica: *o cluster não se administra à mão, administ
 
 ### 6 · Promoção para prod por PR (4 min)
 
-```bash
-tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=pagamentos-api --use-param-defaults \
-  -w name=source,emptyDir= -w name=git-credenciales,secret=git-credenciales --showlog
-```
+Antes de começar: o frontend de prod (barra verde) mostra *Error de conexión*, porque o
+`pagamentos-api` ainda não foi promovido (o `checkout-frontend` já foi promovido na preparação).
 
-Abrir o PR no `gitops-infra`: o diff é **uma linha** (a tag). Merge → Argo CD sincroniza o
-cluster de prod → o frontend de prod (barra verde) mostra **a mesma versão** de dev.
+Iniciar a promoção (escolha uma opção):
 
-> Para ganhar tempo: promover o `checkout-frontend` antes da apresentação e ao vivo só o `pagamentos-api`.
+- **Console:** **Pipelines → Pipelines** → `promocion-prod` → **Actions → Start** e preencher:
+  - `APP_NAME` = `pagamentos-api` (os demais parâmetros ficam com o valor padrão)
+  - workspace `source` = **Empty Directory**
+  - workspace `git-credenciales` = **Secret** → `git-credenciales`
+
+  Depois **Start** e acompanhar o run no grafo; o log de `abrir-pull-request` mostra o link do PR.
+- **Terminal:**
+  ```bash
+  tkn pipeline start promocion-prod -n puc-lab-cicd -p APP_NAME=pagamentos-api --use-param-defaults \
+    -w name=source,emptyDir= -w name=git-credenciales,secret=git-credenciales --showlog
+  ```
+
+Abrir o PR no `gitops-infra`: o diff é **uma linha** (a tag). Merge (*Create a merge commit*) →
+Argo CD sincroniza o cluster de prod → o frontend de prod passa a mostrar o pagamento aprovado com
+**a mesma versão** da API de dev.
 
 ### 7 · Rollback com git revert (2 min)
 
