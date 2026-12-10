@@ -9,6 +9,23 @@ aplicaciones viven en sus propios repositorios (multi-repo):
 
 👉 **Demo de 45 min:** [docs/guion-demo.md](docs/guion-demo.md) (ES) · [docs/roteiro-demo.md](docs/roteiro-demo.md) (PT) — **Lab completo:** [docs/guion-lab.md](docs/guion-lab.md)
 
+## Requisitos del hub (vienen de la rama `devops`)
+
+Los operadores del hub **no** se instalan desde esta rama: los mantiene la Application
+`hub-platform` (rama [`devops`](https://github.com/pecorawal/gitops-infra/tree/devops),
+`bootstrap/hub/02-root-hub.yaml` + `bootstrap/hub/values.yaml`), que genera una Application
+por chart `charts/hub-<componente>`. OpenShift Pipelines está **habilitado por defecto**
+(`pipelines.enabled: true`, canal `pipelines-1.24`), junto con GitOps, ACM, ACS y Quay.
+
+```bash
+oc get applications.argoproj.io -n openshift-gitops -l app.kubernetes.io/part-of=hub-platform
+oc get subscriptions.operators.coreos.com -n openshift-operators   # ojo: "subscription" a secas es el CRD de ACM
+oc get tektonconfig config                                           # READY=True
+```
+
+Para cambiar versión o activar/desactivar un operador: editar `bootstrap/hub/values.yaml`
+en `devops` y hacer commit. Esta rama `lab` solo asume que ya están instalados.
+
 ```
 bootstrap/            se aplica UNA vez (oc apply -k bootstrap/): namespaces, AppProject,
                       GitOpsCluster de ACM y la Application raíz (App of Apps)

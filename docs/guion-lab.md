@@ -46,6 +46,11 @@ git push (rama lab)
 
 ## Parte 0 — Preparación del instructor (antes de la clase, ~30 min)
 
+### 0.0 Operadores del hub
+
+GitOps, Pipelines, ACM y Quay vienen del chart `hub-platform` de la rama `devops` (ver README, *Requisitos del hub*).
+Verificar: `oc get subscriptions.operators.coreos.com -n openshift-operators` y `oc get tektonconfig config` (READY=True).
+
 ### 0.1 Quay: organización y robots
 
 En la consola de Quay del hub (`https://registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io`):
