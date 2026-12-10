@@ -7,6 +7,7 @@
 #    ./scripts/crear-secrets.sh hub                 # puc-lab-cicd + puc-lab-dev (contexto actual = hub)
 #    ./scripts/crear-secrets.sh prod <contexto-oc>  # puc-lab-prod en el cluster de producción
 #    ./scripts/crear-secrets.sh webhook             # registra los webhooks en GitHub (requiere gh)
+#    ./scripts/crear-secrets.sh git                 # solo el token de GitHub (git-credenciales)
 #    ./scripts/crear-secrets.sh rotar <ns> [ctx]    # cambia la api-key (demo de rotación en caliente)
 # ---------------------------------------------------------------------------
 set -euo pipefail
@@ -79,11 +80,19 @@ case "$modo" in
         && echo "  ✔ webhook ${r} -> https://${HOST}"
     done
     ;;
+  git)
+    pedir GH_USER  "Usuario de GitHub (dueño del token)"
+    pedir GH_TOKEN "Token de GitHub (Contents RW + Pull requests RW en gitops-infra)" secreto
+    oc create secret generic git-credenciales -n puc-lab-cicd \
+      --from-literal=.git-credentials="https://${GH_USER}:${GH_TOKEN}@github.com" \
+      --from-literal=.gitconfig=$'[credential "https://github.com"]\n  helper = store\n' \
+      --dry-run=client -o yaml | aplicar "puc-lab-cicd/git-credenciales"
+    ;;
   rotar)
     NS="${2:?namespace}"; CTX="${3:-}"
     pedir API_KEY "Nueva api-key" secreto
     oc create secret generic pagamentos-api-credenciales -n "$NS" --from-literal=api-key="$API_KEY" \
       --dry-run=client -o yaml | aplicar "$NS/pagamentos-api-credenciales (rotado: el pod lo verá en ~1 min, sin reinicio)"
     ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  *) sed -n '2,14p' "$0"; exit 1 ;;
 esac

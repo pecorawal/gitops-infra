@@ -89,6 +89,7 @@ Esperado: `puc-lab-root` y `puc-lab-cicd` *Synced/Healthy*; `pagamentos-api-dev`
 
 ```bash
 ./scripts/crear-secrets.sh hub       # pide los valores sin eco y crea los Secrets
+# (solo el token de GitHub: ./scripts/crear-secrets.sh git)
 ./scripts/crear-secrets.sh webhook   # registra el webhook en los 2 repos de apps (gh CLI)
 ```
 
