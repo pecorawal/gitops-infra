@@ -4,7 +4,7 @@ replicaCount: 2
 image:
   repository: registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io/puc-lab/pagamentos-api
   # >>> Actualizado SOLO por Pull Request de promoción (pipeline promocion-prod) <<<
-  tag: "sin-promocion"
+  tag: "9bd727a"
 imagePullSecrets:
   - name: quay-pull
 podDisruptionBudget:
