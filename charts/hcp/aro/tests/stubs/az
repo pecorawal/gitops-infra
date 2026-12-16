@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stub do az: registra os argumentos em $STUB_LOG e responde conforme $STUB_*.
+#   STUB_AZ_VERSION   versão devolvida por `az version` (padrão 2.93.0)
+#   STUB_ACCOUNT_FAIL=1  faz `az account show` falhar (sem login)
+[[ -z "${STUB_LOG:-}" ]] || printf 'az %s\n' "$*" >> "$STUB_LOG"
+case "$1" in
+  version|--version) echo "${STUB_AZ_VERSION:-2.93.0}"; exit 0 ;;
+  account)
+    if [[ "${STUB_ACCOUNT_FAIL:-0}" == 1 ]]; then echo "Please run 'az login'" >&2; exit 1; fi
+    echo "stub-subscription"; exit 0 ;;
+esac
+exit 0
