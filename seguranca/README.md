@@ -9,7 +9,7 @@ restrito ao namespace `pagamentos-demo`.
 | Demo | O que mostra | KPIs | Arquivos |
 |---|---|---|---|
 | D | ACM instala e mede o ACS em toda a frota | RSK-02 | `acm/policy-acs-cobertura.yaml` |
-| B | Política de segurança como código (PR → Argo CD → Central) | EST-03 RSK-01 | `../bootstrap/2-aplicacoes/seguranca/app-acs-policies.yaml`, `acs/` |
+| B | Política de segurança como código (PR → Argo CD → Central) | EST-03 RSK-01 | [`../bootstrap/2-aplicacoes/seguranca/app-acs-policies.yaml`](../bootstrap/2-aplicacoes/seguranca/app-acs-policies.yaml), `acs/` |
 | **A** | **Fase central: cada commit viola uma política DEMO, o Argo CD sincroniza e o ACS mostra; a versão final limpa tudo** | RSK-03 04 05 06 09 | `demo-apps/etapa.sh`, `demo-apps/etapas/`, `pipeline/`, `acs/policies/` |
 | E | Varredura PCI-DSS no ACS Compliance e no ACM Governance | RSK-01 | `acm/policy-compliance-pci.yaml` |
 | F | Os 8 KPIs extraídos ao vivo | todos | `kpis/coletar-kpis.sh` |

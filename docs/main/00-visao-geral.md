@@ -26,7 +26,7 @@ Operator.
 ```
 bootstrap/1-clusters/raiz/root-main.yaml            (aplicado UMA vez, na mão)
         │
-        └─► bootstrap/1-clusters/   GitOpsCluster + ApplicationSet
+        └─► bootstrap/1-clusters/manifestos/   GitOpsCluster + ApplicationSet
                 │
                 └─► ApplicationSet "main-clusters"
                      varre clusters/*/values.yaml

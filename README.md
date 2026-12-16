@@ -56,7 +56,7 @@ com rollout por fase (Inform → enforce em build → deploy → runtime), KPIs 
 
 ## Por onde começar: `bootstrap/`
 
-Tudo o que se aplica à mão fica em [`bootstrap/`](bootstrap/README.md), em três etapas:
+As raízes que se aplicam à mão ficam em [`bootstrap/`](bootstrap/README.md), em três etapas:
 `0-hub/` (o cluster-raiz vira hub), `1-clusters/` (deploy de clusters) e `2-aplicacoes/` (deploy de
 aplicações).
 

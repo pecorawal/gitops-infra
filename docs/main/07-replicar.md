@@ -18,7 +18,7 @@ grep -rn "github.com/pecorawal/gitops-infra" --exclude-dir=.git .
 | `bootstrap/1-clusters/manifestos/02-appset-main.yaml` | `generators[].git.repoURL` e `template.spec.source.repoURL` |
 | `bootstrap/1-clusters/raiz/root-main.yaml` | `spec.source.repoURL` |
 | `charts/cluster-bundle/values.yaml` | `global.repoURL` (só o default; o ApplicationSet sobrescreve) |
-| `bootstrap/1-clusters/manifestos/app-set-import.yaml`, `bootstrap/1-clusters/raiz/*.yaml`, `bootstrap/2-aplicacoes/*.yaml` | idem, se usar o fluxo de importação |
+| `bootstrap/**/*.yaml` (`0-hub/02-raiz-plataforma.yaml`, `1-clusters/`, `2-aplicacoes/` e `2-aplicacoes/seguranca/`) | `spec.source.repoURL` das raízes e dos ApplicationSets |
 
 A `targetRevision` (`main`) também é sua escolha — pode ser `main` no repo do
 `<nome-do-projeto/cliente>`.

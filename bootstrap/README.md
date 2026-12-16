@@ -1,7 +1,11 @@
 # Bootstrap: por onde um ambiente começa
 
-Tudo o que se aplica **à mão** está aqui, uma pasta por etapa e na ordem em que um ambiente sobe.
-Depois que a raiz de uma etapa é aplicada, o resto vem do Git pelo Argo CD.
+As raízes que se aplicam **à mão** estão aqui, uma pasta por etapa e na ordem em que um ambiente
+sobe. Depois que a raiz de uma etapa é aplicada, o resto vem do Git pelo Argo CD.
+
+Exceção: as políticas mínimas do ACS ficam junto do próprio guia, em
+[`seguranca/acs/policies/minimas/argocd/`](../seguranca/acs/policies/minimas/README.md), e são
+aplicadas depois da validação descrita lá.
 
 ```
 bootstrap/

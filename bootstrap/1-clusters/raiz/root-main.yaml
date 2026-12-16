@@ -2,7 +2,7 @@
 #  ROOT DO FLUXO MAIN -- aplicar UMA unica vez no hub:
 #    oc apply -f bootstrap/1-clusters/raiz/root-main.yaml
 #
-#  A partir daqui tudo e Git: o ArgoCD le bootstrap/, instala o GitOpsCluster e
+#  A partir daqui tudo e Git: o ArgoCD le bootstrap/1-clusters/manifestos/, instala o GitOpsCluster e
 #  o ApplicationSet, e o ApplicationSet passa a reagir a cada commit em
 #  clusters/*/values.yaml.
 # ---------------------------------------------------------------------------
