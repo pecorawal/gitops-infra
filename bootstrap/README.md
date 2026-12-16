@@ -51,19 +51,35 @@ e `workloads/`, `devops` para a plataforma e a esteira, e `seguranca` para as po
 
 ## Antes do merge para a `main`
 
-A Application `main-bootstrap` que já está no hub foi aplicada com `path: bootstrap` e
-`recurse: true`. Depois do merge, ela passaria a ler **tudo** em `bootstrap/`, incluindo `0-hub/` e
-as raízes, e criaria, por exemplo, a `acm-clusters-managed` e a `provision-standalone`. Por isso,
-**logo antes** do merge, reaplique a raiz com o caminho novo (`bootstrap/1-clusters/manifestos`) e
-faça o merge em seguida. Nesse intervalo a `main-bootstrap` fica com erro de *path does not exist*,
-porque a `main` ainda não tem a pasta. O Argo CD não apaga nada quando não consegue gerar os
-manifestos.
+A Application `main-bootstrap` que já está no hub foi aplicada com `path: bootstrap`,
+`recurse: true` e sync automático com `prune`. Se a `devops` entrar na `main` sem o procedimento
+abaixo, ela passa a ler **tudo** em `bootstrap/`, e as consequências são graves:
+
+- adota `0-hub/`: o Namespace e a Subscription `openshift-gitops-operator` e o ClusterRoleBinding
+  `cluster-admin`, que a `hub-gitops` também gerencia;
+- cria `root-apps`, `root-devops`, as Applications de `seguranca/`, a `acm-clusters-managed`, que é
+  uma segunda raiz brigando pelos mesmos objetos, e a `provision-standalone`;
+- lê `1-clusters/raiz/root-main.yaml`, que é a própria definição dela. Com isso ela troca o próprio
+  `path` para `manifestos` e **apaga por prune** o que tinha acabado de adotar, incluindo o Namespace
+  do operador do GitOps.
+
+Procedimento, nesta ordem:
 
 ```bash
+# 1. desligar o sync automático da raiz antiga (nada é apagado)
+oc --context hub patch applications.argoproj.io main-bootstrap -n openshift-gitops --type json \
+  -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'
+oc --context hub get applications.argoproj.io main-bootstrap -n openshift-gitops \
+  -o jsonpath='{.spec.syncPolicy.automated}{"\n"}'          # vazio
+
+# 2. fazer o merge da devops na main
+
+# 3. reaplicar a raiz com o caminho novo; ela volta com o sync automático
 oc --context hub apply -f bootstrap/1-clusters/raiz/root-main.yaml
 oc --context hub get applications.argoproj.io main-bootstrap -n openshift-gitops \
-  -o jsonpath='{.spec.source.path}{"\n"}'      # bootstrap/1-clusters/manifestos
+  -o jsonpath='{.spec.source.path}{"\n"}'                    # bootstrap/1-clusters/manifestos
 ```
 
-Se o hub usa `acm-clusters-managed` (`root-clusters.yaml`) em vez da `main-bootstrap`, faça o mesmo
-com esse arquivo.
+**Só faça o merge (passo 2) se o passo 1 imprimir vazio.** Se o hub usa a `acm-clusters-managed`
+(`root-clusters.yaml`) em vez da `main-bootstrap`, faça o mesmo com ela. Esse procedimento também
+vai na descrição do PR.
