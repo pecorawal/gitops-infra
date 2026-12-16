@@ -4,7 +4,23 @@
 #   STUB_ACCOUNT_FAIL=1  faz `az account show` falhar (sem login)
 #   STUB_USER_TYPE       valor de `az account show --query user.type` (padrão servicePrincipal)
 #   STUB_MISSING=1       faz `az group show` e `az keyvault show` falharem (nao existem)
+#   Entra ID / cofre / cluster (Job entra-id):
+#   STUB_APP_EXISTE=1    `ad app list` devolve app-id-stub (senão, lista vazia)
+#   STUB_APP_URIS        redirect URIs da app existente (padrão: as duas do cluster stub)
+#   STUB_SP_FALTA=1      faz `ad sp show` falhar
+#   STUB_APP_SECRET      valor devolvido por `ad app credential reset` e gravado por `secret download`
+#   STUB_KV_SEGREDO      existe | deletado | falta (padrão falta): estado de `keyvault secret`
+#   STUB_KV_RECOVER_FALHA=1  faz `keyvault secret recover` falhar
+#   STUB_EXTERNAL_AUTH   existe | falta (padrão falta)
+#   STUB_DIR             diretório de estado do stub (segredo recuperado)
 [[ -z "${STUB_LOG:-}" ]] || printf 'az %s\n' "$*" >> "$STUB_LOG"
+CONSOLE_STUB="https://console-openshift-console.apps.teste.example.com"
+# valor de uma opção: --opt valor ou --opt=valor
+opt() { local n=$1; shift; while (($#)); do
+  case "$1" in "$n") echo "$2"; return ;; "$n="*) echo "${1#*=}"; return ;; esac; shift; done; }
+kv_estado() {
+  if [[ -n "${STUB_DIR:-}" && -e "$STUB_DIR/kv-recuperado" ]]; then echo existe; else echo "${STUB_KV_SEGREDO:-falta}"; fi
+}
 case "$1" in
   version|--version) echo "${STUB_AZ_VERSION:-2.93.0}"; exit 0 ;;
   account)
@@ -14,12 +30,48 @@ case "$1" in
     esac
     if [[ "${STUB_ACCOUNT_FAIL:-0}" == 1 ]]; then echo "Please run 'az login'" >&2; exit 1; fi
     echo "stub-subscription"; exit 0 ;;
-  group|keyvault)
+  keyvault)
+    if [[ "$2" == secret ]]; then
+      case "$3" in
+        show) [[ "$(kv_estado)" == existe ]] || { echo "SecretNotFound" >&2; exit 1; }
+              echo "https://kv/secrets/x/1"; exit 0 ;;
+        show-deleted|list-deleted)
+              [[ "$(kv_estado)" == deletado ]] || { echo "SecretNotFound" >&2; exit 1; }
+              echo "https://kv/deletedsecrets/x"; exit 0 ;;
+        recover) [[ "${STUB_KV_RECOVER_FALHA:-0}" == 1 ]] && { echo "Forbidden" >&2; exit 1; }
+              [[ -z "${STUB_DIR:-}" ]] || touch "$STUB_DIR/kv-recuperado"; exit 0 ;;
+        set)  f=$(opt --file "$@"); [[ -r "$f" ]] || { echo "sem --file" >&2; exit 1; }; exit 0 ;;
+        download) f=$(opt --file "$@"); [[ -e "$f" ]] && { echo "file exists" >&2; exit 1; }
+              printf '%s' "${STUB_APP_SECRET:-}" > "$f"; exit 0 ;;
+      esac
+      exit 0
+    fi
     if [[ "$2" == show && "${STUB_MISSING:-0}" == 1 ]]; then exit 1; fi
-    [[ "$2" == show && "$1" == keyvault ]] && echo "/subscriptions/stub/vaults/kv"
+    [[ "$2" == show ]] && echo "/subscriptions/stub/vaults/kv"
+    exit 0 ;;
+  group)
+    if [[ "$2" == show && "${STUB_MISSING:-0}" == 1 ]]; then exit 1; fi
     exit 0 ;;
   ad)
-    [[ "$2 $3" == "sp show" ]] && echo "oid-stub"
+    case "$2 $3" in
+      "sp show") [[ "${STUB_SP_FALTA:-0}" == 1 ]] && exit 1; echo "oid-stub" ;;
+      "app list") [[ "${STUB_APP_EXISTE:-0}" == 1 ]] && echo "app-id-stub" ;;
+      "app create") echo "app-id-stub" ;;
+      "app show") for u in ${STUB_APP_URIS:-http://localhost:8000 $CONSOLE_STUB/auth/callback}; do echo "$u"; done ;;
+      "app credential") [[ "$4" == reset ]] && echo "${STUB_APP_SECRET:-}" ;;
+    esac
+    exit 0 ;;
+  aro)
+    if [[ "$2 $3" == "hcp cluster" ]]; then
+      case "$4" in
+        show) case "$*" in
+                *console.url*) echo "$CONSOLE_STUB" ;;
+                *api.url*) echo "https://api.teste.example.com:443" ;;
+              esac ;;
+        external-auth) [[ "$5" == show && "${STUB_EXTERNAL_AUTH:-falta}" != existe ]] && exit 1 ;;
+        request-credential) f=$(opt --file "$@"); [[ -z "$f" ]] || echo "kubeconfig-stub" > "$f" ;;
+      esac
+    fi
     exit 0 ;;
   role)
     [[ "$2 $3" == "assignment list" ]] && echo 0

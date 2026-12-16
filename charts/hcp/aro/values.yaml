@@ -47,8 +47,8 @@ aroHcp:
 # ---- LOGIN DO ENTRA ID ------------------------------------------------------
 entraId:
   enabled: true
-  admins: []                   # UPNs ou object ids com acesso de administrador
-  secretValidity: 1y           # validade do client secret da app
+  admins: []                   # UPNs (preferred_username) que recebem cluster-admin
+  secretValidity: 1y           # validade do client secret da app, em anos (Ny)
   callbackPort: 8000
 
 # ---- ACM --------------------------------------------------------------------

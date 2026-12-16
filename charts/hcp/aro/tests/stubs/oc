@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Stub do oc: registra os argumentos em $STUB_LOG e responde conforme $STUB_OC_*.
+#   STUB_OC_VAZIO_N   quantas leituras de authentication.config voltam vazias antes do nome
+#   STUB_OC_SECRET_NAME  nome do Secret do console (padrão entra-console-openshift-console)
+#   STUB_DIR          diretório de estado; o conteúdo de --from-file=clientSecret=<f> vai para
+#                     $STUB_DIR/oc-from-file (para o teste conferir sem o valor passar em argv)
+[[ -z "${STUB_LOG:-}" ]] || printf 'oc %s\n' "$*" >> "$STUB_LOG"
+[[ -n "${KUBECONFIG:-}" && -r "$KUBECONFIG" ]] || { echo "oc stub: KUBECONFIG ausente" >&2; exit 1; }
+case "$1" in
+  get)
+    if [[ "$2" == authentication.config ]]; then
+      cont="$STUB_DIR/oc-get-auth"; n=$(cat "$cont" 2>/dev/null || echo 0); echo $((n + 1)) > "$cont"
+      (( n < ${STUB_OC_VAZIO_N:-0} )) && exit 0
+      echo "${STUB_OC_SECRET_NAME:-entra-console-openshift-console}"
+    fi
+    exit 0 ;;
+  create)
+    for a in "$@"; do
+      [[ "$a" == --from-file=clientSecret=* ]] && cat "${a#--from-file=clientSecret=}" > "$STUB_DIR/oc-from-file"
+    done
+    echo "apiVersion: v1"; echo "kind: Stub"; exit 0 ;;
+  apply) cat >/dev/null; echo "stub configured"; exit 0 ;;
+esac
+exit 0

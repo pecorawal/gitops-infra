@@ -56,4 +56,23 @@
 {{- if $pend -}}
 {{- fail (printf "\n\nCluster %q: valor(es) ainda por preencher no values.yaml:\n  - %s\n" .Values.clusterName (join "\n  - " (sortAlpha (mustUniq $pend)))) -}}
 {{- end -}}
+{{- /* entraId vai para o Job por env (não pelo aro-hcp.env), mas o script confia nesses formatos. */ -}}
+{{- $e := .Values.entraId -}}
+{{- if $e.enabled -}}
+{{- range $i, $u := ($e.admins | default list) -}}
+{{- if not (regexMatch "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$" (toString $u)) -}}
+{{- fail (printf "entraId.admins[%d] %q invalido: use o UPN (preferred_username), ex.: fulano@empresa.com." $i (toString $u)) -}}
+{{- end -}}
+{{- end -}}
+{{- if not (regexMatch "^[1-9][0-9]?y$" (toString $e.secretValidity)) -}}
+{{- fail (printf "entraId.secretValidity %q invalido: use anos inteiros, ex.: 1y." (toString $e.secretValidity)) -}}
+{{- end -}}
+{{- $porta := toString $e.callbackPort -}}
+{{- if or (not (regexMatch "^[0-9]{1,5}$" $porta)) (lt (atoi $porta) 1) (gt (atoi $porta) 65535) -}}
+{{- fail (printf "entraId.callbackPort %q invalido: porta de 1 a 65535." $porta) -}}
+{{- end -}}
+{{- if not (regexMatch "^[A-Za-z0-9-]{3,24}$" (toString $.Values.azure.platformKeyVault)) -}}
+{{- fail (printf "azure.platformKeyVault %q invalido: nome de Key Vault (3 a 24 letras, numeros e hifen)." (toString $.Values.azure.platformKeyVault)) -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}
