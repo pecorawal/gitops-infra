@@ -1,0 +1,48 @@
+# Job criar: pré-requisitos do Azure, cluster e node pool. Credenciais só pelo Secret azure-sp.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aro-hcp-{{ .Values.clusterName }}-criar
+  namespace: {{ .Values.clusterName }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+    argocd.argoproj.io/sync-options: Replace=true
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: {{ .Values.job.timeoutSeconds }}
+  template:
+    spec:
+      serviceAccountName: aro-hcp-{{ .Values.clusterName }}
+      restartPolicy: Never
+      initContainers:
+        - name: oc
+          image: {{ .Values.job.cliImage | default "registry.redhat.io/openshift4/ose-cli:latest" | quote }}
+          command: ["cp", "/usr/bin/oc", "/ferramentas/oc"]
+          volumeMounts:
+            - { name: ferramentas, mountPath: /ferramentas }
+      containers:
+        - name: criar
+          image: {{ printf "%s:%s" (.Values.job.image | default "mcr.microsoft.com/azure-cli") .Values.job.imageTag | quote }}
+          command: ["bash", "-c", "export PATH=/ferramentas:$PATH; exec bash /scripts/job-criar.sh"]
+          envFrom:
+            - secretRef:
+                name: azure-sp
+          env:
+            - { name: HOME, value: /tmp/az }
+            - { name: AZURE_CONFIG_DIR, value: /tmp/az/.azure }
+            - { name: PLATAFORMA_TENANT_ID, value: {{ .Values.azure.platformTenantId | quote }} }
+            - { name: ARO_HCP_ENV, value: /scripts/aro-hcp.env }
+            - { name: ARO_HCP_LIB, value: /scripts/lib-az.sh }
+            - { name: ARO_HCP_SAIDA_DIR, value: /saida }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+            - { name: ferramentas, mountPath: /ferramentas }
+            - { name: saida, mountPath: /saida }
+            - { name: az, mountPath: /tmp/az }
+      volumes:
+        - name: scripts
+          configMap:
+            name: aro-hcp-{{ .Values.clusterName }}
+        - { name: ferramentas, emptyDir: {} }
+        - { name: saida, emptyDir: {} }
+        - { name: az, emptyDir: {} }

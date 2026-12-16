@@ -1,9 +1,10 @@
 """Testes do render do chart: values, validação e aro-hcp.env gerado."""
+import glob
 import os
 import re
 import unittest
 
-from helpers import FIXTURES, RAIZ, render, render_falha
+from helpers import CHART, FIXTURES, RAIZ, render, render_falha
 
 VALIDO = os.path.join(FIXTURES, "valido.yaml")
 EXEMPLO = os.path.join(RAIZ, "devops", "aro-hcp", "aro-hcp.env.example")
@@ -43,7 +44,8 @@ class TestRender(unittest.TestCase):
         self.assertEqual(cm["metadata"]["name"], "aro-hcp-teste-aro")
         for s in ["lib-az.sh", "prereqs-azure.sh", "criar-cluster.sh"]:
             self.assertIn(s, cm["data"])
-        self.assertEqual(len(cm["data"]), 4)
+        esperadas = {"aro-hcp.env"} | {os.path.basename(f) for f in glob.glob(os.path.join(CHART, "files", "*.sh"))}
+        self.assertEqual(set(cm["data"]), esperadas)
 
     def test_falha_placeholder(self):
         err = render_falha(VALIDO, "aroHcp.location=<AZURE_REGION>")
