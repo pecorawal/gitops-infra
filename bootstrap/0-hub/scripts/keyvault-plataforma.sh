@@ -15,13 +15,18 @@
 #    az keyvault secret set --vault-name <cofre> -n sp-<apelido> --file <json> (apague o arquivo depois)
 #
 #    ./bootstrap/0-hub/scripts/keyvault-plataforma.sh -n kv-plataforma -g rg-plataforma \
-#        -l canadacentral --eso-sp <appId-do-eso> --sp <appId-do-sp> [--sp <outro>] [--dry-run]
+#        -l canadacentral --eso-sp <appId-do-eso> --sp <appId-do-sp> [--sp <outro>] [--purge-protection] [--dry-run]
+#
+#  --purge-protection  liga a proteção contra purge do cofre. Opcional e IRREVERSÍVEL: depois dela,
+#                      um cofre apagado segura o nome por 90 dias e os segredos apagados não
+#                      podem ser purgados (atrapalha recriar clusters de teste em série).
+#                      O soft-delete do Azure fica ligado de qualquer forma.
 #
 #  O nome do cofre e global no Azure: 3-24 caracteres, letras, números e hifens.
 # ---------------------------------------------------------------------------
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-DRY=0; COFRE=""; RG=""; LOCAL=""; ESO_SP=""; SPS=()
+DRY=0; PURGE=0; COFRE=""; RG=""; LOCAL=""; ESO_SP=""; SPS=()
 usa() { sed -n '2,/^# ----*$/p' "$0" | sed -n '2,$p' | sed 's/^# \{0,2\}//' | head -n -1; }
 while (( $# )); do
   case "$1" in
@@ -30,6 +35,7 @@ while (( $# )); do
     -l) LOCAL=${2:-}; shift 2 ;;
     --eso-sp) ESO_SP=${2:-}; shift 2 ;;
     --sp) SPS+=("${2:-}"); shift 2 ;;
+    --purge-protection) PURGE=1; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usa; exit 0 ;;
     *) printf '  argumento desconhecido: %s\n' "$1" >&2; usa >&2; exit 1 ;;
@@ -53,9 +59,10 @@ else run az group create -n "$RG" -l "$LOCAL" -o none; ok "criado"; fi
 titulo "Key Vault $COFRE (RBAC)"
 if existe az keyvault show -g "$RG" -n "$COFRE"; then ok "já existe"
 else
+  PP=(); (( PURGE )) && PP=(--enable-purge-protection true)
   run az keyvault create -g "$RG" -n "$COFRE" -l "$LOCAL" --enable-rbac-authorization true \
-    --enable-purge-protection true -o none
-  ok "criado (--enable-rbac-authorization true, purge protection ligada)"
+    "${PP[@]+"${PP[@]}"}" -o none
+  ok "criado (--enable-rbac-authorization true$( (( PURGE )) && echo ', purge protection ligada'))"
 fi
 ESCOPO=$(az keyvault show -g "$RG" -n "$COFRE" --query id -o tsv 2>/dev/null || true)
 [[ -n "$ESCOPO" ]] || ESCOPO="<id do cofre $COFRE>"   # só no dry-run, com o cofre ainda por criar

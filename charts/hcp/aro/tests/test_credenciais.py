@@ -104,6 +104,28 @@ class TestKeyvaultScript(unittest.TestCase):
             self.assertTrue(all("--assignee-principal-type ServicePrincipal" in l for l in planejadas))
             self.assertIn("--enable-rbac-authorization true", r.stdout)
 
+    def _dry(self, *extra):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, PATH=STUBS + ":" + os.environ["PATH"], STUB_MISSING="1",
+                       AZ_AUTO_UPDATE="false", AZ_VENV=os.path.join(tmp, "novenv"))
+            r = subprocess.run(["bash", SCRIPT, "-n", "kv-plat", "-g", "rg-plat", "-l", "canadacentral",
+                                "--eso-sp", "aaaa-eso", "--dry-run", *extra],
+                               capture_output=True, text=True, env=env, cwd=RAIZ)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout
+
+    def test_purge_protection_desligada_por_padrao(self):
+        saida = self._dry()
+        criar = [l for l in saida.splitlines() if "[dry-run] az keyvault create" in l]
+        self.assertEqual(len(criar), 1)
+        self.assertNotIn("purge-protection", saida)
+
+    def test_purge_protection_opt_in(self):
+        saida = self._dry("--purge-protection")
+        criar = [l for l in saida.splitlines() if "[dry-run] az keyvault create" in l]
+        self.assertIn("--enable-purge-protection true", criar[0])
+        self.assertIn("purge protection", saida)
+
     def test_exige_eso_sp(self):
         r = subprocess.run(["bash", SCRIPT, "-n", "kv", "-g", "rg", "-l", "x", "--dry-run"],
                            capture_output=True, text=True, cwd=RAIZ,
