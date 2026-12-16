@@ -3,7 +3,7 @@
   Todas apontam para o MESMO values.yaml do cluster -- e por isso todas
   enxergam os mesmos interruptores "enabled".
   O prefixo ../../ leva de charts/<nome-do-chart> ate a raiz do repo,
-  mesma convencao ja usada em bootstrap/app-set-import.yaml.
+  mesma convencao ja usada em bootstrap/1-clusters/manifestos/app-set-import.yaml.
 */}}
 {{- define "bundle.source" -}}
 repoURL: {{ .root.Values.global.repoURL | quote }}

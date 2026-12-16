@@ -1,10 +1,10 @@
 # ---------------------------------------------------------------------------
 #  APLICAÇÃO RAIZ DA ESTEIRA GITOPS (aplicar uma vez no HUB)
 #
-#    oc apply -f devops/argocd/root-devops.yaml
+#    oc apply -f bootstrap/2-aplicacoes/root-devops.yaml
 #
 #  Ela sincroniza devops/gitops/argocd/ — os ApplicationSets de DEV e PROD.
-#  Padrão de argocd/root-main.yaml da branch main.
+#  Padrão de bootstrap/1-clusters/raiz/root-main.yaml da branch main.
 # ---------------------------------------------------------------------------
 apiVersion: argoproj.io/v1alpha1
 kind: Application

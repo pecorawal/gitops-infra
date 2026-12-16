@@ -59,9 +59,9 @@ Para que tudo funcione, você precisa de um "ponta pé inicial":
 
 Manual: Você aplica o root-app.yaml no ArgoCD uma única vez.
 
-Automático: Esse root-app.yaml aponta para a pasta bootstrap/.
+Automático: Esse root-app.yaml aponta para a pasta bootstrap/1-clusters/manifestos/.
 
-Execução: O ArgoCD lê a pasta bootstrap/, instala o ApplicationSet.
+Execução: O ArgoCD lê a pasta bootstrap/1-clusters/manifestos/, instala o ApplicationSet.
 
 Automação: O ApplicationSet começa a ler a pasta clusters/ e cria as Applications de importação para cada subpasta que ele encontrar lá.
 
@@ -76,7 +76,7 @@ oc apply -f argocd-bootstrap/root.yaml
 
 Automaticamente em seguida:
 
-Sincronização do Root: O ArgoCD lê a pasta bootstrap/.
+Sincronização do Root: O ArgoCD lê a pasta bootstrap/1-clusters/manifestos/.
 Instalação do Motor: Ele encontra o app-set-import.yaml e o cria no cluster.
 Geração Dinâmica: O ApplicationSet recém-criado varre a pasta clusters/.
 Provisionamento/Importação: Para cada subpasta (ex: clusters/aro-prod), o ApplicationSet gera uma nova Application individual que o ACM usará para importar o cluster ARO.

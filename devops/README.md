@@ -45,7 +45,7 @@ oc create -f devops/pipeline/manual/pipelinerun.yaml     # build inicial → DEV
 | `gitops/chart/` | Helm do app (Deployment, Service, Route) | cluster gerenciado |
 | `gitops/values-*.yaml` | o que muda por ambiente; `tag:` de DEV é escrita pela pipeline | — |
 | `gitops/argocd/` | ApplicationSets `pagamentos-dev` (auto-sync) e `pagamentos-prod` (manual) | hub |
-| `argocd/root-devops.yaml` | aplicação raiz que sincroniza `gitops/argocd/` | hub |
+| [`../bootstrap/2-aplicacoes/root-devops.yaml`](../bootstrap/2-aplicacoes/root-devops.yaml) | aplicação raiz que sincroniza `gitops/argocd/` | hub |
 | `acm/` | ClusterSetBindings, Placement + GitOpsCluster, Policy de acesso ao Quay (pull secret + CA) | hub → gerenciado |
 | `demo/` | `etapa.sh` e as variações de `lib.js` de cada etapa | notebook |
 | `kpis/` | coleta das métricas DORA | notebook |

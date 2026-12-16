@@ -36,7 +36,7 @@ global:
 
 operadores:
   # OpenShift GitOps (o próprio Argo CD). Instalado à mão em
-  # plataforma/bootstrap/00-gitops-operator.yaml; daqui em diante a Subscription
+  # bootstrap/0-hub/00-gitops-operator.yaml; daqui em diante a Subscription
   # é mantida pelo Git. Não desligue.
   gitops:
     enabled: true
@@ -61,7 +61,7 @@ operadores:
     canal: rhacs-5.0              # rhacs-operator.v5.0.x
     syncWave: "2"
 
-  # Red Hat Quay. ANTES de ligar: plataforma/bootstrap/scripts/quay-storage-azure.sh
+  # Red Hat Quay. ANTES de ligar: bootstrap/0-hub/scripts/quay-storage-azure.sh
   # (cria a storage account e o Secret quay-config-bundle).
   quay:
     enabled: true

@@ -1,12 +1,12 @@
 # ---------------------------------------------------------------------------
 #  RBAC DO ARGOCD SOBRE AS APIs DO ACM E DO HIVE
 # ---------------------------------------------------------------------------
-#  APLICAR ANTES de argocd/root-main.yaml, como cluster-admin:
+#  APLICAR ANTES de bootstrap/1-clusters/raiz/root-main.yaml, como cluster-admin:
 #
-#    oc apply -f argocd/00-rbac-acm.yaml
-#    oc apply -f argocd/root-main.yaml
+#    oc apply -f bootstrap/1-clusters/raiz/00-rbac-acm.yaml
+#    oc apply -f bootstrap/1-clusters/raiz/root-main.yaml
 #
-#  POR QUE ISTO NAO PODE ESTAR EM bootstrap/
+#  POR QUE ISTO NAO PODE ESTAR EM bootstrap/1-clusters/manifestos/
 #  O Kubernetes impede escalonamento de privilegio: uma ServiceAccount nao pode
 #  criar um ClusterRole com permissoes que ela mesma nao possui. Se o ArgoCD
 #  tentasse aplicar este arquivo, seria negado. Por isso ele fica fora do que o

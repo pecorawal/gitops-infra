@@ -4,7 +4,7 @@ O **cluster-raiz** é o primeiro cluster do ambiente e o único criado à mão. 
 Ele é um **Azure Red Hat OpenShift com hosted control planes (ARO HCP)**: o control plane roda na
 Microsoft, e a nossa subscription só tem os workers. Depois de pronto, ele recebe o **ACM**, o
 **OpenShift GitOps** e o **OpenShift Pipelines** e vira o *hub*. A partir daí os demais clusters saem
-por GitOps (`bootstrap/`, `clusters/`), e a esteira da branch `devops` roda nele
+por GitOps (`bootstrap/1-clusters/`, `clusters/`), e a esteira da branch `devops` roda nele
 ([`../README.md`](../README.md)).
 
 ```
@@ -967,7 +967,7 @@ Todos devem ficar `Available=True`. O `console` só fica disponível depois do c
 | OpenShift GitOps | ≥ 1.12 | OperatorHub |
 | OpenShift Pipelines | ≥ 1.17 (Tasks `git-clone` e `buildah` em `openshift-pipelines`) | OperatorHub |
 
-Depois disso, siga o bootstrap do repositório (`bootstrap/`, `argocd/`) e o
+Depois disso, siga o bootstrap do repositório ([`bootstrap/`](../../bootstrap/README.md)) e o
 [`devops/README.md`](../README.md).
 
 ---

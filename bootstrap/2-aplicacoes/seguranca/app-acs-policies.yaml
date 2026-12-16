@@ -4,7 +4,7 @@
 #  Argo CD no namespace do Central (rhacs-operator). Política gerenciada por CR fica somente
 #  leitura na UI do ACS: a fonte da verdade é o Git.
 #
-#    oc apply -f seguranca/argocd/app-acs-policies.yaml
+#    oc apply -f bootstrap/2-aplicacoes/seguranca/app-acs-policies.yaml
 # ---------------------------------------------------------------------------
 apiVersion: argoproj.io/v1alpha1
 kind: Application

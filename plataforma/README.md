@@ -6,12 +6,13 @@ ou um ARO clássico) a uma plataforma padrão: depois de instalar o GitOps à m�
 uma Application do Argo CD**, e cada operador sobe ou não conforme um `true`/`false`.
 
 ```
+bootstrap/0-hub/             à mão, uma vez por cluster (fora deste diretório: ../bootstrap/README.md)
+├── 00-gitops-operator.yaml      instala o OpenShift GitOps
+├── 01-argocd-rbac.yaml          cluster-admin para o Argo CD
+├── 02-raiz-plataforma.yaml      Application raiz → plataforma/catalogo/
+└── scripts/                     o que cria recurso fora do cluster (storage do Quay)
+
 plataforma/
-├── bootstrap/                 à mão, uma vez por cluster
-│   ├── 00-gitops-operator.yaml    instala o OpenShift GitOps
-│   ├── 01-argocd-rbac.yaml        cluster-admin para o Argo CD
-│   ├── 02-raiz-plataforma.yaml    Application raiz → catalogo/
-│   └── scripts/                   o que cria recurso fora do cluster (storage do Quay)
 ├── catalogo/                  chart guarda-chuva: QUAIS operadores sobem e o canal ESTÁVEL de cada um
 │   └── values.yaml                enabled: true/false · canal · syncWave
 └── operadores/                um chart por operador: manifestos, instâncias, customizações e versão
@@ -27,10 +28,10 @@ plataforma/
  à mão, uma vez                               pelo Argo CD (Git)
  ─────────────────                            ─────────────────────────────────────────────
  0 pull secret da Red Hat (ARO HCP)
- 1 bootstrap/00-gitops-operator.yaml ──▶ Argo CD
- 2 bootstrap/01-argocd-rbac.yaml
- 3 bootstrap/scripts/quay-storage-azure.sh (só com o Quay ligado)
- 4 bootstrap/02-raiz-plataforma.yaml ──▶ plataforma-raiz (catalogo/)
+ 1 bootstrap/0-hub/00-gitops-operator.yaml ──▶ Argo CD
+ 2 bootstrap/0-hub/01-argocd-rbac.yaml
+ 3 bootstrap/0-hub/scripts/quay-storage-azure.sh (só com o Quay ligado)
+ 4 bootstrap/0-hub/02-raiz-plataforma.yaml ──▶ plataforma-raiz (catalogo/)
                                            ├─ hub-gitops      operadores/gitops
                                            ├─ hub-pipelines   operadores/pipelines
                                            ├─ hub-acm         operadores/acm
@@ -69,10 +70,10 @@ o passo não está no Git.
 | 4 | Login com o Entra ID | capítulo 6 do [README do ARO HCP](../devops/aro-hcp/README.md#6-integração-com-o-microsoft-entra-id) | Cria objetos no Entra ID corporativo (fora do cluster), muitas vezes por outra equipe. | Uma vez |
 | 5 | Renovar o acesso admin | `./devops/aro-hcp/criar-cluster.sh acesso` | A credencial admin do ARO HCP expira em **24 h**. | Antes de cada sessão de trabalho como admin |
 | 6 | Pull secret da Red Hat | `oc create secret … additional-pull-secret` ([passo 0](#0-pull-secret-da-red-hat-obrigatório-no-aro-hcp)) | É credencial pessoal ou da organização: não pode ir para o Git. Sem ela nenhum operador Red Hat instala. | Uma vez |
-| 7 | Operador do GitOps | `oc apply -f plataforma/bootstrap/00-gitops-operator.yaml` ([passo 1](#1-instalar-o-openshift-gitops)) | Sem Argo CD não há quem instale o Argo CD. | Uma vez |
-| 8 | Permissão do Argo CD | `oc apply -f plataforma/bootstrap/01-argocd-rbac.yaml` ([passo 2](#2-dar-ao-argo-cd-permissão-de-instalar-a-plataforma)) | Uma ServiceAccount não pode se dar `cluster-admin`: só um humano com `cluster-admin`. | Uma vez |
-| 9 | Storage do Quay | `./plataforma/bootstrap/scripts/quay-storage-azure.sh` ([passo 3](#3-storage-do-quay-só-se-operadoresquayenabled-true)) | Cria recurso **no Azure** (fora do cluster) e grava a chave da storage account, que não pode ir para o Git. | Uma vez, antes de ligar o Quay |
-| 10 | Raiz da plataforma | `oc apply -f plataforma/bootstrap/02-raiz-plataforma.yaml` ([passo 4](#4-raiz-da-plataforma)) | É o ponto de partida do Argo CD. Depois dele, tudo é Git. | Uma vez |
+| 7 | Operador do GitOps | `oc apply -f bootstrap/0-hub/00-gitops-operator.yaml` ([passo 1](#1-instalar-o-openshift-gitops)) | Sem Argo CD não há quem instale o Argo CD. | Uma vez |
+| 8 | Permissão do Argo CD | `oc apply -f bootstrap/0-hub/01-argocd-rbac.yaml` ([passo 2](#2-dar-ao-argo-cd-permissão-de-instalar-a-plataforma)) | Uma ServiceAccount não pode se dar `cluster-admin`: só um humano com `cluster-admin`. | Uma vez |
+| 9 | Storage do Quay | `./bootstrap/0-hub/scripts/quay-storage-azure.sh` ([passo 3](#3-storage-do-quay-só-se-operadoresquayenabled-true)) | Cria recurso **no Azure** (fora do cluster) e grava a chave da storage account, que não pode ir para o Git. | Uma vez, antes de ligar o Quay |
+| 10 | Raiz da plataforma | `oc apply -f bootstrap/0-hub/02-raiz-plataforma.yaml` ([passo 4](#4-raiz-da-plataforma)) | É o ponto de partida do Argo CD. Depois dele, tudo é Git. | Uma vez |
 | 11 | Primeira conta do Quay | **Create Account** com `quayadmin` ([passo 6](#6-primeiro-acesso-a-cada-console)) | O Quay não cria usuário sozinho. Faça logo: até lá, qualquer um com acesso à rota pode criar a conta. | Uma vez, logo após o Quay subir |
 | 12 | Mais workers (recomendado) | `NP_REPLICAS` no `aro-hcp.env` + `az aro hcp cluster nodepool update -g <rg> --cluster-name <cluster> -n workers --replicas 5` (conferir a quota antes: `prereqs-azure.sh verificar`) | O node pool é recurso do Azure, gerido pelos scripts do ARO HCP, não pelo Argo CD. | Antes de usar o hub de verdade |
 
@@ -124,11 +125,11 @@ done
 
 | Arquivo | O que é | Quem aplica |
 |---|---|---|
-| [`00-gitops-operator.yaml`](bootstrap/00-gitops-operator.yaml) | Namespace, OperatorGroup e Subscription do GitOps | você, uma vez |
-| [`01-argocd-rbac.yaml`](bootstrap/01-argocd-rbac.yaml) | `cluster-admin` para o application-controller do Argo CD | você, uma vez |
-| [`02-raiz-plataforma.yaml`](bootstrap/02-raiz-plataforma.yaml) | Application raiz `plataforma-raiz` | você, uma vez |
+| [`0-hub/00-gitops-operator.yaml`](../bootstrap/0-hub/00-gitops-operator.yaml) | Namespace, OperatorGroup e Subscription do GitOps | você, uma vez |
+| [`0-hub/01-argocd-rbac.yaml`](../bootstrap/0-hub/01-argocd-rbac.yaml) | `cluster-admin` para o application-controller do Argo CD | você, uma vez |
+| [`0-hub/02-raiz-plataforma.yaml`](../bootstrap/0-hub/02-raiz-plataforma.yaml) | Application raiz `plataforma-raiz` | você, uma vez |
 | [`catalogo/values.yaml`](catalogo/values.yaml) | **Liga/desliga e canal estável de cada operador** | Git |
-| [`scripts/quay-storage-azure.sh`](bootstrap/scripts/quay-storage-azure.sh) | Storage account + Secret de configuração do Quay | você, antes de ligar o Quay |
+| [`0-hub/scripts/quay-storage-azure.sh`](../bootstrap/0-hub/scripts/quay-storage-azure.sh) | Storage account + Secret de configuração do Quay | você, antes de ligar o Quay |
 | [`catalogo/`](catalogo) | App-of-apps: uma Application por operador ligado | Argo CD |
 | [`operadores/<operador>/`](operadores) | Operador, CRs e versão de laboratório de cada operador | Argo CD |
 
@@ -186,7 +187,7 @@ Secret `additional-pull-secret` ao pull secret dos nodes.
 ### 1. Instalar o OpenShift GitOps
 
 ```bash
-oc --context hub apply -f plataforma/bootstrap/00-gitops-operator.yaml
+oc --context hub apply -f bootstrap/0-hub/00-gitops-operator.yaml
 
 # espere o operador (1 a 3 minutos) e a instância padrão do Argo CD
 oc --context hub get csv -n openshift-gitops-operator -w        # Succeeded
@@ -204,7 +205,7 @@ oc --context hub delete installplan -n openshift-gitops-operator --all
 ### 2. Dar ao Argo CD permissão de instalar a plataforma
 
 ```bash
-oc --context hub apply -f plataforma/bootstrap/01-argocd-rbac.yaml
+oc --context hub apply -f bootstrap/0-hub/01-argocd-rbac.yaml
 ```
 
 ### 3. Storage do Quay (só se `operadores.quay.enabled: true`)
@@ -225,8 +226,8 @@ precisa gravar a **chave da storage account**, que não pode ir para o Git. O qu
 QuayRegistry fica em `ConfigInvalid` até o Secret existir e sobe sozinho em seguida.
 
 ```bash
-./plataforma/bootstrap/scripts/quay-storage-azure.sh --dry-run
-./plataforma/bootstrap/scripts/quay-storage-azure.sh
+./bootstrap/0-hub/scripts/quay-storage-azure.sh --dry-run
+./bootstrap/0-hub/scripts/quay-storage-azure.sh
 ```
 
 | Variável (opcional) | Padrão | |
@@ -242,7 +243,7 @@ QuayRegistry fica em `ConfigInvalid` até o Secret existir e sobe sozinho em seg
 ### 4. Raiz da plataforma
 
 ```bash
-oc --context hub apply -f plataforma/bootstrap/02-raiz-plataforma.yaml
+oc --context hub apply -f bootstrap/0-hub/02-raiz-plataforma.yaml
 ```
 
 O Argo CD cria a Application `plataforma-raiz`, e ela, uma Application por operador ligado.
@@ -367,8 +368,8 @@ filhas (`hub-<operador>`) não mudaram e o que elas aplicam é idêntico: só mu
 sem reinstalar nada.
 
 ```bash
-oc --context hub apply -f plataforma/bootstrap/02-raiz-plataforma.yaml
-oc --context hub apply -f plataforma/bootstrap/01-argocd-rbac.yaml      # só troca um label
+oc --context hub apply -f bootstrap/0-hub/02-raiz-plataforma.yaml
+oc --context hub apply -f bootstrap/0-hub/01-argocd-rbac.yaml      # só troca um label
 # a raiz antiga não tem finalizer: apagá-la não apaga as Applications filhas
 oc --context hub delete applications.argoproj.io hub-platform -n openshift-gitops
 oc --context hub get applications.argoproj.io -n openshift-gitops     # hub-* Synced/Healthy
@@ -402,7 +403,7 @@ Para acrescentar um operador ao catálogo: copie `operadores/pipelines/` (o mais
 |---|---|---|
 | Subscription em `BundleUnpackFailed`, job com `invalid username/password` | Sem pull secret da Red Hat | Passo 0 e depois apagar job e installplan (passo 1). |
 | Application `hub-acm`/`hub-acs`/`hub-quay` em `SyncFailed` no começo | CRD ainda não instalado | Esperado. O retry resolve em minutos. |
-| `hub-*` com `forbidden … openshift-gitops-argocd-application-controller` | Falta o passo 2 | `oc apply -f plataforma/bootstrap/01-argocd-rbac.yaml` |
+| `hub-*` com `forbidden … openshift-gitops-argocd-application-controller` | Falta o passo 2 | `oc apply -f bootstrap/0-hub/01-argocd-rbac.yaml` |
 | QuayRegistry com `ConfigInvalid` ou pods do Quay reiniciando | Secret `quay-config-bundle` ausente ou storage inacessível | Rodar o passo 3. Conferir que a storage account aceita chave de acesso. |
 | Pods `Pending` com `Insufficient cpu`/`memory` | Hub pequeno para tudo ligado | Mais workers (`NP_REPLICAS` no `aro-hcp.env` e `az aro hcp cluster nodepool update`) ou desligar um componente. |
 | `oc get applications` responde *No resources found* com o ACM instalado | O ACM tem outro CRD `applications` (`app.k8s.io`) | `oc get applications.argoproj.io -n openshift-gitops` |
@@ -414,7 +415,7 @@ Para acrescentar um operador ao catálogo: copie `operadores/pipelines/` (o mais
 
 ## Depois da plataforma
 
-- **Fluxo `main`** (provisionar clusters IPI e importar clusters): [`argocd/root-main.yaml`](../argocd/root-main.yaml)
+- **Fluxo `main`** (provisionar clusters IPI e importar clusters): [`bootstrap/1-clusters/raiz/root-main.yaml`](../bootstrap/1-clusters/raiz/root-main.yaml)
   e [`docs/main/`](../docs/main/00-visao-geral.md). O `cluster-admin` do passo 2 já cobre o RBAC
-  de `argocd/00-rbac-acm.yaml`.
+  de `bootstrap/1-clusters/raiz/00-rbac-acm.yaml`.
 - **Esteira DevOps** (Pipelines no hub, GitOps via ACM no cluster gerenciado): [`devops/README.md`](../devops/README.md).

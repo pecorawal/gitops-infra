@@ -9,8 +9,8 @@
 #    3. grava o Secret quay-config-bundle em quay-enterprise, direto no cluster.
 #  A chave NÃO passa pelo Git nem por arquivo em disco.
 #
-#    ./plataforma/bootstrap/scripts/quay-storage-azure.sh --dry-run
-#    ./plataforma/bootstrap/scripts/quay-storage-azure.sh
+#    ./bootstrap/0-hub/scripts/quay-storage-azure.sh --dry-run
+#    ./bootstrap/0-hub/scripts/quay-storage-azure.sh
 #
 #  Parâmetros: devops/aro-hcp/aro-hcp.env (região, RG, contexto do hub) e, opcionais:
 #    QUAY_STORAGE_ACCOUNT  nome global, 3-24 letras minúsculas e números

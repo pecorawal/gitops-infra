@@ -1,6 +1,6 @@
 # ---------------------------------------------------------------------------
 #  ROOT DO FLUXO MAIN -- aplicar UMA unica vez no hub:
-#    oc apply -f argocd/root-main.yaml
+#    oc apply -f bootstrap/1-clusters/raiz/root-main.yaml
 #
 #  A partir daqui tudo e Git: o ArgoCD le bootstrap/, instala o GitOpsCluster e
 #  o ApplicationSet, e o ApplicationSet passa a reagir a cada commit em
@@ -16,7 +16,7 @@ spec:
   source:
     repoURL: 'https://github.com/pecorawal/gitops-infra.git'
     targetRevision: main
-    path: bootstrap
+    path: bootstrap/1-clusters/manifestos
     directory:
       recurse: true
   destination:

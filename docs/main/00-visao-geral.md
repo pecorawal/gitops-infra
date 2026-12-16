@@ -24,9 +24,9 @@ Operator.
 ## Como o fluxo se encadeia
 
 ```
-argocd/root-main.yaml            (aplicado UMA vez, na mão)
+bootstrap/1-clusters/raiz/root-main.yaml            (aplicado UMA vez, na mão)
         │
-        └─► bootstrap/              GitOpsCluster + ApplicationSet
+        └─► bootstrap/1-clusters/   GitOpsCluster + ApplicationSet
                 │
                 └─► ApplicationSet "main-clusters"
                      varre clusters/*/values.yaml
@@ -61,7 +61,7 @@ O nome do ambiente e o nome do set não precisam coincidir: `env: prod` leva ao
 
 Os dois sets já existem no ACM e **não são criados por este repositório** — só
 vinculados ao namespace `openshift-gitops`
-(`bootstrap/03-cluster-set-bindings.yaml`). O mapa é editável em
+(`bootstrap/1-clusters/manifestos/03-cluster-set-bindings.yaml`). O mapa é editável em
 `clusterSets.byEnv` no values do cluster. Detalhes em
 [2.3](02-provisionar-cluster.md#23-escolher-o-managedclusterset-pelo-env).
 

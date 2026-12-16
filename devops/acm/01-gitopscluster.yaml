@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-#  A COLA ENTRE O ACM E O ARGO CD  (mesmo papel de bootstrap/01-gitops-cluster.yaml)
+#  A COLA ENTRE O ACM E O ARGO CD  (mesmo papel de bootstrap/1-clusters/manifestos/01-gitops-cluster.yaml)
 #
 #  Todo ManagedCluster com o label devops=gerenciado vira um destino do Argo CD
 #  do hub: o ACM cria o Secret de cluster em openshift-gitops, copiando os

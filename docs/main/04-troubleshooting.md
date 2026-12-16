@@ -262,7 +262,7 @@ oc logs -n multicluster-engine -l app=managedcluster-import-controller-v2 --tail
 ## Isolar o provisionamento do bundle (diagnóstico)
 
 Quando não se consegue determinar quem está mexendo no namespace, vale eliminar
-camadas. `argocd/provision-standalone.yaml` substitui a cadeia
+camadas. `bootstrap/1-clusters/raiz/provision-standalone.yaml` substitui a cadeia
 
 ```
 ApplicationSet main-clusters -> bundle-<cluster> -> provision-<cluster>
@@ -286,7 +286,7 @@ oc delete applications.argoproj.io bundle-<cluster> provision-<cluster> \
 ./docs/main/scripts/preparar-credenciais.sh <cluster>
 
 # 3. aplique a Application avulsa
-sed 's/<CLUSTER>/<cluster>/g' argocd/provision-standalone.yaml | oc apply -f -
+sed 's/<CLUSTER>/<cluster>/g' bootstrap/1-clusters/raiz/provision-standalone.yaml | oc apply -f -
 
 # 4. sincronize MANUALMENTE (pela console, ou:)
 oc patch applications.argoproj.io provision-standalone-<cluster> -n openshift-gitops \
@@ -318,7 +318,7 @@ oc get policies.policy.open-cluster-management.io -A
 
 ```bash
 oc delete applications.argoproj.io provision-standalone-<cluster> -n openshift-gitops
-oc apply -f argocd/root-main.yaml
+oc apply -f bootstrap/1-clusters/raiz/root-main.yaml
 ```
 
 ## `oc get application` diz NotFound, mas a console mostra o objeto
@@ -379,7 +379,7 @@ A ordem que ele segue:
 | 2 | `provision-*`, `operators-*`, `certs-*`, `ingress-*`, `dns-*` | filhas antes dos pais |
 | 3 | `bundle-*` | |
 | 4 | `Application main-bootstrap` | a raiz |
-| 5 | `GitOpsCluster`, bindings, placements, `Channel`, `ClusterSecretStore` | o que vinha de `bootstrap/` |
+| 5 | `GitOpsCluster`, bindings, placements, `Channel`, `ClusterSecretStore` | o que vinha de `bootstrap/1-clusters/manifestos/` |
 
 **O que o script deliberadamente não toca:** `ClusterDeployment`,
 `ManagedCluster`, `MachinePool`, `ManagedClusterSet` e os namespaces dos
@@ -393,8 +393,8 @@ Para descomissionar de verdade, é o procedimento explícito de
 ### Recomeçar
 
 ```bash
-oc apply -f argocd/00-rbac-acm.yaml
-oc apply -f argocd/root-main.yaml
+oc apply -f bootstrap/1-clusters/raiz/00-rbac-acm.yaml
+oc apply -f bootstrap/1-clusters/raiz/root-main.yaml
 ```
 
 ### Se uma Application ficar presa
@@ -655,7 +655,7 @@ não foi executado. A ServiceAccount do ArgoCD não tem RBAC para as APIs do ACM
 **Correção:**
 
 ```bash
-oc apply -f argocd/00-rbac-acm.yaml
+oc apply -f bootstrap/1-clusters/raiz/00-rbac-acm.yaml
 ```
 
 Depois force a re-sincronização (o ArgoCD já está tentando de novo com backoff,
@@ -755,10 +755,10 @@ reconciliar por cima do binding.
 
 ### O `Channel` é mesmo necessário?
 
-`bootstrap/channel.yaml` pertence ao modelo de aplicação por *subscription* do
+`bootstrap/1-clusters/manifestos/channel.yaml` pertence ao modelo de aplicação por *subscription* do
 ACM e **não é consumido por nada** neste fluxo, que é todo ArgoCD. Se você não
-usa o modelo de subscription do ACM, pode remover `bootstrap/channel.yaml` e
-`bootstrap/00-namespaces.yaml` da branch — um erro a menos e uma permissão a
+usa o modelo de subscription do ACM, pode remover `bootstrap/1-clusters/manifestos/channel.yaml` e
+`bootstrap/1-clusters/manifestos/00-namespaces.yaml` da branch — um erro a menos e uma permissão a
 menos. Foram mantidos por virem do fluxo original em `main`.
 
 
@@ -940,7 +940,7 @@ oc get placementdecision -n openshift-gitops -l cluster.open-cluster-management.
 |---|---|
 | label `clusterset` ausente | `helm template` foi renderizado antes do mapeamento existir |
 | label aponta para um set inexistente | nome errado em `clusterSets.byEnv` — confira com `oc get managedclusterset` |
-| set existe, mas sem `ManagedClusterSetBinding` em `openshift-gitops` | falta aplicar `bootstrap/03-cluster-set-bindings.yaml` |
+| set existe, mas sem `ManagedClusterSetBinding` em `openshift-gitops` | falta aplicar `bootstrap/1-clusters/manifestos/03-cluster-set-bindings.yaml` |
 | `PlacementDecision` vazia | a Placement não enxerga o set: é sempre um dos dois casos acima |
 
 Uma Placement sem `spec.clusterSets` seleciona a partir de **todos** os sets
@@ -1024,7 +1024,7 @@ oc logs -n <ns-do-eso> deploy/external-secrets -f
 | `InvalidProviderConfig` no store | `remoteNamespace` / `caProvider.namespace` divergem do namespace real |
 | nada acontece, sem evento | ESO não instalado: `oc get crd externalsecrets.external-secrets.io` |
 
-Os quatro pontos `# <<< NAMESPACE` de `bootstrap/05-acm-credentials-store.yaml`
+Os quatro pontos `# <<< NAMESPACE` de `bootstrap/1-clusters/manifestos/05-acm-credentials-store.yaml`
 precisam apontar todos para o **mesmo** namespace, e ele precisa ser igual a
 `provision.credentials.sourceNamespace` do values do cluster.
 

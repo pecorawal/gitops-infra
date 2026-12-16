@@ -5,7 +5,7 @@
 #  etapa.sh) e o Argo CD aplica; o ACS mostra o que cada versão violou.
 #  selfHeal: mudança manual no cluster volta ao estado do Git.
 #
-#    oc apply -f seguranca/argocd/app-pagamentos-demo.yaml
+#    oc apply -f bootstrap/2-aplicacoes/seguranca/app-pagamentos-demo.yaml
 #
 #  ATENÇÃO: esta instância (openshift-gitops) roda em namespace openshift-*, que
 #  o admission controller do ACS não bloqueia. O ACS DETECTA e registra cada

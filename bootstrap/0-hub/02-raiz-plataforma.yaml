@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------
 #  RAIZ DA PLATAFORMA DO CLUSTER-RAIZ — aplicar uma vez, à mão
 # ---------------------------------------------------------------------------
-#    oc apply -f plataforma/bootstrap/02-raiz-plataforma.yaml
+#    oc apply -f bootstrap/0-hub/02-raiz-plataforma.yaml
 #
 #  Renderiza plataforma/catalogo (com o values.yaml de lá): uma Application por
 #  operador ligado (hub-gitops, hub-pipelines, hub-acm, hub-acs, hub-quay, hub-eso).

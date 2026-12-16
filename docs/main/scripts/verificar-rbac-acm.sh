@@ -89,7 +89,7 @@ if [[ $fail -eq 0 ]]; then
   echo "Todas as permissoes concedidas."
 else
   echo "Faltam permissoes. Aplique (como cluster-admin):"
-  echo "    oc apply -f argocd/00-rbac-acm.yaml"
+  echo "    oc apply -f bootstrap/1-clusters/raiz/00-rbac-acm.yaml"
   echo
   echo "Se ja aplicou e continua negado, verifique se o operador do OpenShift"
   echo "GitOps nao esta reconciliando por cima do binding:"

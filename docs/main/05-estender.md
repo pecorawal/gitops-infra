@@ -13,7 +13,7 @@ Antes de escolher, use esta tabela:
 | Uma capacidade nova e independente (logging, storage, backup, service mesh) | **novo chart** + nova Application | Sim |
 | Um recurso no **hub** e não no cluster gerenciado | `charts/azure-ipi-cluster/` ou novo chart com destino hub | Depende |
 | Uma aplicação de negócio | outro repositório (`workloads/`, `gitops-workloads-helm`) | Não |
-| Um Secret que vem de fora do Git | `ExternalSecret` no chart + `ClusterSecretStore` no `bootstrap/` | Não |
+| Um Secret que vem de fora do Git | `ExternalSecret` no chart + `ClusterSecretStore` no `bootstrap/1-clusters/manifestos/` | Não |
 
 Regra prática: **um chart por capacidade**. Se o recurso novo tem ciclo de vida
 próprio (pode ser ligado/desligado sem afetar os outros), ele merece chart e
@@ -310,7 +310,7 @@ Recursos do hub que valem lembrar: `Policy` do ACM (`policies/`), `Placement`,
 `ManagedClusterSet`, `ClusterCurator` (hooks de pré/pós-instalação e upgrade).
 
 Objetos de bootstrap que valem para **todos** os clusters — e não para um só —
-vão em `bootstrap/`, não em um chart: eles são aplicados diretamente pela
+vão em `bootstrap/1-clusters/manifestos/`, não em um chart: eles são aplicados diretamente pela
 Application `main-bootstrap` com `directory.recurse: true`, sem Helm.
 
 ---
@@ -362,12 +362,12 @@ Se surgir um terceiro agrupamento (ex.: `dr`), são três lugares:
 
 1. crie o `ManagedClusterSet` no ACM (console ou `oc`) — **não** versione o
    objeto, para que um `prune` não possa apagá-lo;
-2. `bootstrap/03-cluster-set-bindings.yaml`: mais um `ManagedClusterSetBinding`
+2. `bootstrap/1-clusters/manifestos/03-cluster-set-bindings.yaml`: mais um `ManagedClusterSetBinding`
    para `openshift-gitops`;
 3. `clusters/<cluster>/values.yaml`: mais uma entrada em `clusterSets.byEnv`.
 
 Opcionalmente, mais uma `Placement` em
-`bootstrap/04-placements-por-clusterset.yaml` para segmentar policies e workloads.
+`bootstrap/1-clusters/manifestos/04-placements-por-clusterset.yaml` para segmentar policies e workloads.
 
 ## 5.7 Erros comuns ao estender
 

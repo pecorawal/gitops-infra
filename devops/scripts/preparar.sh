@@ -66,7 +66,7 @@ aplicar() {
   titulo "Pipeline (devops-ci)"
   hub apply -k devops/pipeline
   titulo "Argo CD: aplicação raiz"
-  hub apply -f devops/argocd/root-devops.yaml
+  hub apply -f bootstrap/2-aplicacoes/root-devops.yaml
 }
 
 webhook() {

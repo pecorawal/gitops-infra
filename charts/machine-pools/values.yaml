@@ -1,4 +1,4 @@
-# Valores injetados pelo ApplicationSet (bootstrap/02-appset-main.yaml).
+# Valores injetados pelo ApplicationSet (bootstrap/1-clusters/manifestos/02-appset-main.yaml).
 # Nao edite aqui -- o arquivo do <nome-do-projeto/cliente> e clusters/<cluster>/values.yaml.
 clusterName: ""
 

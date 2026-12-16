@@ -5,10 +5,10 @@
 #  cria CRs cluster-scoped do ACM e registra clusters. Por isso o
 #  application-controller da instância openshift-gitops recebe cluster-admin.
 #
-#    oc apply -f plataforma/bootstrap/01-argocd-rbac.yaml
+#    oc apply -f bootstrap/0-hub/01-argocd-rbac.yaml
 #
 #  Fica fora do que o Argo CD sincroniza pelo mesmo motivo de
-#  argocd/00-rbac-acm.yaml: uma ServiceAccount não pode se dar uma permissão
+#  bootstrap/1-clusters/raiz/00-rbac-acm.yaml: uma ServiceAccount não pode se dar uma permissão
 #  que ainda não tem. Este binding já cobre tudo o que o 00-rbac-acm.yaml dá.
 #
 #  Troca consciente: no hub, o Argo CD é o "dono" da plataforma. Proteja-o como

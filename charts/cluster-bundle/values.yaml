@@ -2,7 +2,7 @@
 #  DEFAULTS INERTES -- de proposito.
 # ---------------------------------------------------------------------------
 #  Todo valor real vem de clusters/<cluster>/values.yaml, carregado pelo
-#  ApplicationSet (bootstrap/02-appset-main.yaml) via helm.valueFiles.
+#  ApplicationSet (bootstrap/1-clusters/manifestos/02-appset-main.yaml) via helm.valueFiles.
 #
 #  NAO coloque aqui nenhum valor que "funcione". Se este arquivo tiver um
 #  default utilizavel e o values do cluster NAO for carregado (valueFiles com
@@ -18,7 +18,7 @@
 #  falha o render se continuarem vazios na hora do sync.
 # ---------------------------------------------------------------------------
 global:
-  # AO REPLICAR EM OUTRO <nome-do-projeto/cliente>: troque tambem em bootstrap/02-appset-main.yaml,
+  # AO REPLICAR EM OUTRO <nome-do-projeto/cliente>: troque tambem em bootstrap/1-clusters/manifestos/02-appset-main.yaml,
   # que e quem realmente injeta este valor. Ver docs/main/07-replicar.md
   repoURL: "https://github.com/pecorawal/gitops-infra.git"
   targetRevision: main

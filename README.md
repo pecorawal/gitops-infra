@@ -13,8 +13,8 @@ Esta branch entrega o fluxo completo, dirigido por **um único `values.yaml` por
 5. **NSG rule** — CronJob idempotente que sincroniza a inbound rule do NSG da Azure com o IP público do Load Balancer do IngressController (TCP 80/443 do Internet)
 
 ```bash
-oc apply -f argocd/00-rbac-acm.yaml       # RBAC do ArgoCD sobre ACM/Hive (cluster-admin)
-oc apply -f argocd/root-main.yaml      # uma única vez
+oc apply -f bootstrap/1-clusters/raiz/00-rbac-acm.yaml       # RBAC do ArgoCD sobre ACM/Hive (cluster-admin)
+oc apply -f bootstrap/1-clusters/raiz/root-main.yaml      # uma única vez
 
 cp -r clusters/azr-main-dev-01 clusters/<seu-cluster>
 ./docs/main/scripts/preparar-credenciais.sh <seu-cluster>   # namespace + credenciais
@@ -54,6 +54,12 @@ garantida pelo ACM e os 8 KPIs de segurança do Scorecard DevSecOps coletados ao
 com rollout por fase (Inform → enforce em build → deploy → runtime), KPIs antes × depois e um
 [guia de demonstração](seguranca/acs/policies/minimas/docs/guia-demonstracao.md) por fase.
 
+## Por onde começar: `bootstrap/`
+
+Tudo o que se aplica à mão fica em [`bootstrap/`](bootstrap/README.md), em três etapas:
+`0-hub/` (o cluster-raiz vira hub), `1-clusters/` (deploy de clusters) e `2-aplicacoes/` (deploy de
+aplicações).
+
 ## Plataforma do cluster-raiz — operadores padrão via Argo CD
 
 Todo cluster que recebe o OpenShift GitOps (o cluster-raiz) sobe os demais operadores como
@@ -61,7 +67,7 @@ Applications do Argo CD, escolhidos por `true`/`false` num catálogo com a vers�
 
 | Diretório | Papel |
 |---|---|
-| `plataforma/bootstrap/` | o que é manual: operador do GitOps, RBAC do Argo CD e a Application raiz |
+| `bootstrap/0-hub/` | o que é manual: operador do GitOps, RBAC do Argo CD e a Application raiz |
 | `plataforma/catalogo/` | **liga/desliga e canal estável** de GitOps, Pipelines, ACM, ACS, Quay e ESO |
 | `plataforma/operadores/<operador>/` | um chart por operador: instâncias, customizações e versão de laboratório (sobrepõe o catálogo) |
 

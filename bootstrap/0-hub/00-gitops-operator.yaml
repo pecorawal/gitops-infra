@@ -5,7 +5,7 @@
 #  instalar o resto. Depois de instalado, o chart plataforma/operadores/gitops assume esta
 #  mesma Subscription (troca de canal passa a ser por Git).
 #
-#    oc apply -f plataforma/bootstrap/00-gitops-operator.yaml
+#    oc apply -f bootstrap/0-hub/00-gitops-operator.yaml
 #
 #  Canal: o mais novo que o catálogo do OpenShift 4.22 oferece. Confira com:
 #    oc get packagemanifest openshift-gitops-operator -n openshift-marketplace \

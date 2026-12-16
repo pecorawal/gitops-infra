@@ -14,7 +14,7 @@
    silencioso que so apareceria 40 minutos depois, com o cluster provisionado.
 
    O ManagedClusterSet precisa EXISTIR no hub e estar vinculado ao namespace
-   openshift-gitops por um ManagedClusterSetBinding (bootstrap/03-*.yaml).
+   openshift-gitops por um ManagedClusterSetBinding (bootstrap/1-clusters/manifestos/03-*.yaml).
 
    NOTA: bloco IDENTICO ao de 03-clusterdeployment.yaml.
    Ao mudar um, mude o outro -- os dois objetos precisam cair no mesmo

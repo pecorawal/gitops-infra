@@ -14,7 +14,7 @@ spec:
     {{- include "bundle.source" (dict "root" . "chart" "cluster-operators") | nindent 4 }}
   destination:
     # destination.name = nome do ManagedCluster. O ACM registra o spoke no
-    # ArgoCD com esse nome via GitOpsCluster (bootstrap/01-gitops-cluster.yaml).
+    # ArgoCD com esse nome via GitOpsCluster (bootstrap/1-clusters/manifestos/01-gitops-cluster.yaml).
     name: {{ .Values.clusterName }}
     namespace: openshift-operators
   {{- include "bundle.syncPolicy" . | nindent 2 }}

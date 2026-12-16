@@ -87,7 +87,7 @@ if [[ "$MODE" == "externalSecret" ]]; then
   if oc get crd externalsecrets.external-secrets.io >/dev/null 2>&1; then
     ok "CRD ExternalSecret presente (External Secrets Operator instalado)"
     oc get clustersecretstore "$(python3 -c "import yaml;print(yaml.safe_load(open('$VALUES'))['provision']['credentials']['clusterSecretStore'])")" \
-      >/dev/null 2>&1 && ok "ClusterSecretStore existe" || bad "ClusterSecretStore nao existe (bootstrap/05-acm-credentials-store.yaml)"
+      >/dev/null 2>&1 && ok "ClusterSecretStore existe" || bad "ClusterSecretStore nao existe (bootstrap/1-clusters/manifestos/05-acm-credentials-store.yaml)"
   else
     bad "mode=externalSecret mas o External Secrets Operator NAO esta instalado"
     echo
@@ -125,7 +125,7 @@ if oc get applicationsets.argoproj.io main-clusters -n "$NS_ARGO" >/dev/null 2>&
     -o jsonpath='{range .status.conditions[*]}        {.type}={.status} {.message}{"\n"}{end}' 2>/dev/null
 else
   bad "applicationset/main-clusters NAO existe"
-  echo "        Aplique o root:  oc apply -f argocd/root-main.yaml"
+  echo "        Aplique o root:  oc apply -f bootstrap/1-clusters/raiz/root-main.yaml"
   echo "        E confira:       oc get applications.argoproj.io main-bootstrap -n $NS_ARGO"
   exit 1
 fi
@@ -207,7 +207,7 @@ if [[ "$(oc auth can-i create namespaces --as="$SA" 2>/dev/null)" == "yes" ]]; t
   ok "o ArgoCD pode criar namespaces"
 else
   bad "o ArgoCD NAO pode criar namespaces"
-  echo "        oc apply -f argocd/00-rbac-acm.yaml"
+  echo "        oc apply -f bootstrap/1-clusters/raiz/00-rbac-acm.yaml"
   echo "        ./docs/main/scripts/verificar-rbac-acm.sh"
 fi
 

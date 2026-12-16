@@ -29,8 +29,8 @@ mede e gera evidência — em todos os clusters, sem virar gargalo da entrega.*
 3. **RBAC do Argo CD e Applications:**
    ```bash
    oc apply -f seguranca/acs/rbac/argocd-securitypolicies.yaml
-   oc apply -f seguranca/argocd/app-acs-policies.yaml
-   oc apply -f seguranca/argocd/app-pagamentos-demo.yaml      # auto-sync + selfHeal
+   oc apply -f bootstrap/2-aplicacoes/seguranca/app-acs-policies.yaml
+   oc apply -f bootstrap/2-aplicacoes/seguranca/app-pagamentos-demo.yaml      # auto-sync + selfHeal
    ```
 4. **Confira as políticas no Central:** *Platform Configuration › Policy Management*, filtro
    `DEMO -`. Devem aparecer 5 políticas, com o selo de gerenciadas externamente.
@@ -296,7 +296,7 @@ oc apply -f seguranca/demo-apps/variacoes/privilegiado.yaml     # contraste: um 
 ### Se algo não acontecer como descrito
 | Sintoma | Causa provável | Ação |
 |---|---|---|
-| `etapa.sh` fica esperando o sync | Argo CD sem acesso ao GitHub ou app sem auto-sync | `oc -n openshift-gitops get applications.argoproj.io pagamentos-demo` e reaplicar `seguranca/argocd/app-pagamentos-demo.yaml` |
+| `etapa.sh` fica esperando o sync | Argo CD sem acesso ao GitHub ou app sem auto-sync | `oc -n openshift-gitops get applications.argoproj.io pagamentos-demo` e reaplicar `bootstrap/2-aplicacoes/seguranca/app-pagamentos-demo.yaml` |
 | Etapa 01 sem violação de CVE | imagem em cache sem CVEs | apagar o registro (passo 13 da preparação) e repetir `etapa.sh 01` |
 | Etapa 04 sem violação após 2 min | o Collector ainda não viu o `curl` (roda a cada 30 s) | aguardar mais 1 min; conferir o pod `Running` |
 | `exec` não é recusado | admission sem eventos (`k8sevents.stackrox.io` ausente) | `oc get validatingwebhookconfiguration stackrox` e passo 2 da preparação |
@@ -343,7 +343,7 @@ leva segundos (medido no laboratório: ~11 s). Volte ao Scorecard, seção *Jorn
 ## Limpeza
 
 ```bash
-oc delete -f seguranca/argocd/app-pagamentos-demo.yaml -f seguranca/argocd/app-acs-policies.yaml
+oc delete -f bootstrap/2-aplicacoes/seguranca/app-pagamentos-demo.yaml -f bootstrap/2-aplicacoes/seguranca/app-acs-policies.yaml
 oc delete ns pagamentos-demo
 oc -n rhacs-operator delete securitypolicy -l app.kubernetes.io/instance=acs-security-policies --ignore-not-found
 ```

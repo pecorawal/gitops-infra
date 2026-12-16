@@ -25,7 +25,7 @@
 #      senao a delecao cascateia e o Hive destroi o cluster na Azure)
 #
 #  2. Gere o arquivo para o seu cluster e aplique:
-#         sed 's/<CLUSTER>/meu-cluster/g' argocd/provision-standalone.yaml | oc apply -f -
+#         sed 's/<CLUSTER>/meu-cluster/g' bootstrap/1-clusters/raiz/provision-standalone.yaml | oc apply -f -
 #
 #  3. Sincronize MANUALMENTE, pela console ou por:
 #         oc patch applications.argoproj.io provision-standalone-<CLUSTER> \
@@ -39,7 +39,7 @@
 #
 #  Quando terminar o diagnostico, apague esta Application e volte ao root:
 #         oc delete applications.argoproj.io provision-standalone-<CLUSTER> -n openshift-gitops
-#         oc apply -f argocd/root-main.yaml
+#         oc apply -f bootstrap/1-clusters/raiz/root-main.yaml
 # ---------------------------------------------------------------------------
 apiVersion: argoproj.io/v1alpha1
 kind: Application

@@ -16,7 +16,7 @@
 #    2. Applications filhas               provision-/operators-/certs-/ingress-/dns-
 #    3. Applications bundle-*
 #    4. Application raiz main-bootstrap
-#    5. Objetos do bootstrap/             GitOpsCluster, bindings, placements, ESO
+#    5. Objetos de bootstrap/1-clusters/manifestos/  GitOpsCluster, bindings, placements, ESO
 #
 #  O QUE ELE NAO TOCA
 #  -------------------------------------------------------------------------
@@ -74,8 +74,8 @@ hdr "3. Application raiz"
 act "application/main-bootstrap" \
   oc delete applications.argoproj.io main-bootstrap -n "$NS" --ignore-not-found
 
-# --------------------------------------------------- 4. objetos do bootstrap/
-hdr "4. Objetos do bootstrap/"
+# --------------------------------------------------- 4. objetos do bootstrap/1-clusters/manifestos/
+hdr "4. Objetos do bootstrap/1-clusters/manifestos/"
 act "gitopscluster/gitops-cluster"                oc delete gitopscluster gitops-cluster -n "$NS" --ignore-not-found
 for b in pro non-pro global-clusters; do
   act "managedclustersetbinding/$b"               oc delete managedclustersetbinding "$b" -n "$NS" --ignore-not-found
@@ -116,8 +116,8 @@ if [[ $GO -eq 1 ]]; then
   cat <<'FIM'
 
 Para recomecar:
-    oc apply -f argocd/00-rbac-acm.yaml
-    oc apply -f argocd/root-main.yaml
+    oc apply -f bootstrap/1-clusters/raiz/00-rbac-acm.yaml
+    oc apply -f bootstrap/1-clusters/raiz/root-main.yaml
 
 Os clusters ja provisionados continuam de pe e serao readotados na primeira
 sincronizacao, desde que clusters/<cluster>/values.yaml continue no Git.

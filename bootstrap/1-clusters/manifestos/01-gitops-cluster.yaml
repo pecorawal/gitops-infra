@@ -2,7 +2,7 @@
 #  A COLA ENTRE O ACM E O ARGOCD
 # ---------------------------------------------------------------------------
 #  Sem este objeto o ArgoCD nunca conhece os clusters gerenciados: ele varre a
-#  Placement abaixo (bootstrap/main-placement.yaml), pega todo ManagedCluster
+#  Placement abaixo (bootstrap/1-clusters/manifestos/main-placement.yaml), pega todo ManagedCluster
 #  com a label apps.open-cluster-management.io/replicate-to-argocd=true e cria
 #  o Secret de cluster correspondente em openshift-gitops.
 #

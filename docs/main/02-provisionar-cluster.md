@@ -96,16 +96,16 @@ Se o seu ACM usa nomes diferentes de `pro` / `non-pro`, mude em **três**
 lugares:
 
 1. `clusterSets.byEnv` e `clusterSets.default` em `clusters/<cluster>/values.yaml`
-2. `bootstrap/03-cluster-set-bindings.yaml`, que vincula os sets ao namespace
+2. `bootstrap/1-clusters/manifestos/03-cluster-set-bindings.yaml`, que vincula os sets ao namespace
    `openshift-gitops`
-3. `bootstrap/04-placements-por-clusterset.yaml`, no campo `spec.clusterSets`
+3. `bootstrap/1-clusters/manifestos/04-placements-por-clusterset.yaml`, no campo `spec.clusterSets`
 
 O vínculo é obrigatório: sem o `ManagedClusterSetBinding`, a `Placement`
 `all-managed-clusters` não enxerga os clusters do set, o `GitOpsCluster` não os
 registra no ArgoCD e nenhuma Application de day-2 encontra destino.
 
 > Também são criadas as Placements `pro-clusters` e `non-pro-clusters`
-> (`bootstrap/04-placements-por-clusterset.yaml`), úteis para segmentar ACM
+> (`bootstrap/1-clusters/manifestos/04-placements-por-clusterset.yaml`), úteis para segmentar ACM
 > Policies e ApplicationSets de workload por ambiente. A Placement
 > `all-managed-clusters` continua cobrindo os dois sets — é ela que o
 > `GitOpsCluster` consome.

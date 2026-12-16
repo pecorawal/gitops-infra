@@ -15,10 +15,10 @@ grep -rn "github.com/pecorawal/gitops-infra" --exclude-dir=.git .
 
 | Arquivo | Campo |
 |---|---|
-| `bootstrap/02-appset-main.yaml` | `generators[].git.repoURL` e `template.spec.source.repoURL` |
-| `argocd/root-main.yaml` | `spec.source.repoURL` |
+| `bootstrap/1-clusters/manifestos/02-appset-main.yaml` | `generators[].git.repoURL` e `template.spec.source.repoURL` |
+| `bootstrap/1-clusters/raiz/root-main.yaml` | `spec.source.repoURL` |
 | `charts/cluster-bundle/values.yaml` | `global.repoURL` (só o default; o ApplicationSet sobrescreve) |
-| `bootstrap/app-set-import.yaml`, `argocd/root-*.yaml` | idem, se usar o fluxo de importação |
+| `bootstrap/1-clusters/manifestos/app-set-import.yaml`, `bootstrap/1-clusters/raiz/*.yaml`, `bootstrap/2-aplicacoes/*.yaml` | idem, se usar o fluxo de importação |
 
 A `targetRevision` (`main`) também é sua escolha — pode ser `main` no repo do
 `<nome-do-projeto/cliente>`.

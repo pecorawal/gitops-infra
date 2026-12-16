@@ -16,7 +16,7 @@ registry:
   name: registry
   # Secret com o config.yaml do Quay: storage no Azure Blob, superusuário etc.
   # NÃO vem do Git (tem a chave da storage account). É criado por
-  # plataforma/bootstrap/scripts/quay-storage-azure.sh antes de ligar o componente.
+  # bootstrap/0-hub/scripts/quay-storage-azure.sh antes de ligar o componente.
   configBundleSecret: quay-config-bundle
   # 1 réplica e requests menores: hub de 3 workers. Produção: apague "overrides".
   replicas: 1

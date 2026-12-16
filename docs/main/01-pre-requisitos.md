@@ -108,7 +108,7 @@ oc get crd externalsecrets.external-secrets.io
 > `ComparisonError` e **nada** é aplicado — nem o `Namespace`, que está no mesmo
 > chart. O sintoma é "o provisionamento fica parado e não cria nem o namespace".
 
-Com o ESO presente, edite `bootstrap/05-acm-credentials-store.yaml` e troque
+Com o ESO presente, edite `bootstrap/1-clusters/manifestos/05-acm-credentials-store.yaml` e troque
 `acm-credentials` pelo seu namespace nos **quatro** pontos marcados
 `# <<< NAMESPACE`. Isso cria:
 
@@ -178,14 +178,14 @@ managedclustersets.cluster.open-cluster-management.io "global-clusters" is
 Aplique como **cluster-admin**:
 
 ```bash
-oc apply -f argocd/00-rbac-acm.yaml
+oc apply -f bootstrap/1-clusters/raiz/00-rbac-acm.yaml
 ```
 
 Isso cria o `ClusterRole` **`openshift-gitops-acm-manager`** e o vincula às
 ServiceAccounts `openshift-gitops-argocd-application-controller` (escrita) e
 `openshift-gitops-argocd-server` (leitura, para a árvore de recursos na UI).
 
-> **Por que este arquivo não está em `bootstrap/`**
+> **Por que este arquivo não está em `bootstrap/1-clusters/manifestos/`**
 >
 > O Kubernetes impede escalonamento de privilégio: uma ServiceAccount não pode
 > criar um `ClusterRole` com permissões que ela mesma não tem. Se o ArgoCD
@@ -255,10 +255,10 @@ reinício do controlador.
 ## 1.7 Aplicar o root — uma única vez
 
 ```bash
-oc apply -f argocd/root-main.yaml
+oc apply -f bootstrap/1-clusters/raiz/root-main.yaml
 ```
 
-Isso instala, a partir de `bootstrap/`:
+Isso instala, a partir de `bootstrap/1-clusters/manifestos/`:
 
 - `GitOpsCluster` — registra os clusters do ACM como destino de deploy no ArgoCD;
 - `ManagedClusterSet` / `Placement` / `ManagedClusterSetBinding`;
@@ -272,8 +272,8 @@ oc get applicationsets.argoproj.io main-clusters  -n openshift-gitops
 oc get gitopscluster -n openshift-gitops
 ```
 
-> **Atenção:** no hub, use **ou** `argocd/root-main.yaml` (branch `main`) **ou**
-> `argocd/root-clusters.yaml` (branch `main`) — os dois sincronizam a pasta `bootstrap/`
+> **Atenção:** no hub, use **ou** `bootstrap/1-clusters/raiz/root-main.yaml` (branch `main`) **ou**
+> `bootstrap/1-clusters/raiz/root-clusters.yaml` (branch `main`) — os dois sincronizam a pasta `bootstrap/1-clusters/manifestos/`
 > e brigariam pelos mesmos objetos.
 
 ➡️ [2. Provisionar o cluster](02-provisionar-cluster.md)

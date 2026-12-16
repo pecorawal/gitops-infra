@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: 'https://github.com/pecorawal/gitops-infra.git'
     targetRevision: main
-    path: bootstrap # Onde estão as definições dos clusters
+    path: bootstrap/1-clusters/manifestos # Onde estão as definições dos clusters
     directory:
       recurse: true
   destination:
