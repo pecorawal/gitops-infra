@@ -39,7 +39,7 @@ class TestScripts(unittest.TestCase):
             self.assertEqual(os.path.realpath(link), os.path.join(FILES, s), s)
             subprocess.run(["bash", "-n", link], check=True)
 
-    def _roda(self, tmp, env_valores, args=("status",)):
+    def _roda(self, tmp, env_valores, args=("status",), venv_com_stub=False):
         copia = os.path.join(tmp, "files")
         shutil.copytree(FILES, copia)
         env_file = os.path.join(tmp, "aro-hcp.env")
@@ -52,13 +52,17 @@ class TestScripts(unittest.TestCase):
         ids.update({f"CP_{o}_MI_ID": "/m" for o in OPERADORES_CP})
         ids.update({f"DP_{o}_MI_ID": "/m" for o in OPERADORES_DP})
         escreve_env(os.path.join(saida, "teste.env"), ids)
-        # achar_az só aceita caminho de arquivo (`command -v az` devolve o nome da função az
-        # depois do source do lib), então o stub entra pelo AZ_VENV.
+        # Por padrão o az só existe no PATH (como na imagem do Job); com venv_com_stub o stub
+        # fica só em $AZ_VENV/bin (como no notebook).
         venv = os.path.join(tmp, "venv")
         os.makedirs(os.path.join(venv, "bin"))
-        os.symlink(os.path.join(STUBS, "az"), os.path.join(venv, "bin", "az"))
+        path = os.environ["PATH"]
+        if venv_com_stub:
+            os.symlink(os.path.join(STUBS, "az"), os.path.join(venv, "bin", "az"))
+        else:
+            path = f"{STUBS}:{path}"
         env = {
-            "PATH": f"{STUBS}:{os.environ['PATH']}", "HOME": tmp,
+            "PATH": path, "HOME": tmp,
             "ARO_HCP_ENV": env_file, "ARO_HCP_SAIDA_DIR": saida,
             "AZ_VENV": venv, "STUB_ACCOUNT_FAIL": "1",
             "STUB_LOG": os.path.join(tmp, "az.log"),
@@ -70,6 +74,17 @@ class TestScripts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             r = self._roda(tmp, ENV_BASE)
             self.assertNotEqual(r.returncode, 0)
+            self.assertIn("sem login no Azure", r.stderr)
+
+    def test_az_so_no_path_e_encontrado(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self._roda(tmp, ENV_BASE)
+            self.assertIn("sem login no Azure", r.stderr)
+            self.assertNotIn("não consegui", r.stderr)
+
+    def test_az_no_venv_e_encontrado(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self._roda(tmp, ENV_BASE, venv_com_stub=True)
             self.assertIn("sem login no Azure", r.stderr)
 
     def test_placeholder_recusado(self):

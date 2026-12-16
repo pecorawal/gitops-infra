@@ -32,10 +32,10 @@ existe() { "$@" >/dev/null 2>&1; }
 versao_ok() { [[ "$(printf '%s\n%s\n' "$AZ_MIN_VERSION" "$1" | sort -V | head -1)" == "$AZ_MIN_VERSION" ]]; }
 versao_de() { "$1" version --query '"azure-cli"' -o tsv 2>/dev/null || echo 0; }
 
-# Primeiro az suficiente: venv do script, depois o do PATH
+# Primeiro az suficiente: venv do script, depois o do PATH (type -P: `command -v az` devolveria a função az)
 achar_az() {
   local c v
-  for c in "$AZ_VENV/bin/az" "$(command -v az 2>/dev/null || true)"; do
+  for c in "$AZ_VENV/bin/az" "$(type -P az 2>/dev/null || true)"; do
     [[ -n "$c" && -x "$c" ]] || continue
     v=$(versao_de "$c")
     if versao_ok "$v"; then AZ_BIN=$c; AZ_VER=$v; return 0; fi
@@ -68,7 +68,7 @@ garantir_az() {
   if achar_az; then ok "azure-cli $AZ_VER em $AZ_BIN"; return; fi
 
   local atual metodo
-  atual=$(command -v az >/dev/null && versao_de "$(command -v az)" || true)
+  atual=$(type -P az >/dev/null && versao_de "$(type -P az)" || true)
   metodo=$(metodo_az)
   if [[ -n "$atual" ]]; then aviso "azure-cli $atual abaixo do mínimo: atualizando via $metodo"
   else aviso "azure-cli não encontrado: instalando via $metodo"; fi
@@ -95,7 +95,7 @@ garantir_az() {
   fi
   achar_az || morre "não consegui um azure-cli >= $AZ_MIN_VERSION"
   ok "azure-cli $AZ_VER em $AZ_BIN"
-  if [[ "$AZ_BIN" == "$AZ_VENV/bin/az" && "$(command -v az 2>/dev/null)" != "$AZ_BIN" ]]; then
+  if [[ "$AZ_BIN" == "$AZ_VENV/bin/az" && "$(type -P az 2>/dev/null)" != "$AZ_BIN" ]]; then
     aviso "no seu shell, para usar esta versão: export PATH=\"$AZ_VENV/bin:\$PATH\""
   fi
 }
