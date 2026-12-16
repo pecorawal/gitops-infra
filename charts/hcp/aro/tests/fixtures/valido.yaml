@@ -1,0 +1,14 @@
+clusterName: teste-aro
+environment: dev
+azure:
+  credentials: plataforma
+  platformTenantId: 11111111-1111-1111-1111-111111111111
+  platformKeyVault: kv-plataforma
+aroHcp:
+  location: canadacentral
+  version: "4.22"
+entraId:
+  admins: ["admin@example.com"]
+job:
+  image: quay.io/exemplo/aro-hcp-job
+  cliImage: quay.io/exemplo/cli

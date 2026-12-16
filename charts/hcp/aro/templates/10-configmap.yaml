@@ -1,0 +1,15 @@
+# aro-hcp.env gerado do values + os scripts verbatim. Sem segredos.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aro-hcp-{{ .Values.clusterName }}
+  namespace: {{ .Values.clusterName }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  aro-hcp.env: |
+{{ tpl (.Files.Get "files/aro-hcp.env.tpl") . | indent 4 }}
+{{- range $caminho, $_ := .Files.Glob "files/*.sh" }}
+  {{ base $caminho }}: |
+{{ $.Files.Get $caminho | indent 4 }}
+{{- end }}
