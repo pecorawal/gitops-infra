@@ -33,7 +33,7 @@ class TestEntraIdScript(unittest.TestCase):
             "PLATAFORMA_KEYVAULT": "kv-plataforma",
             "ENTRA_ADMINS": "ana@example.com bia@example.com",
             "ENTRA_SECRET_VALIDITY_YEARS": "1", "ENTRA_CALLBACK_PORT": "8000",
-            "ENTRA_ESPERA_INTERVALO": "0",
+            "ENTRA_ESPERA_INTERVALO": "0", "ENTRA_ESPERA_SEGUNDOS": "3",
             "STUB_APP_SECRET": SEGREDO_APP,
             # padrão: tudo já existe (resync)
             "STUB_APP_EXISTE": "1", "STUB_KV_SEGREDO": "existe", "STUB_EXTERNAL_AUTH": "existe",
@@ -108,14 +108,91 @@ class TestEntraIdScript(unittest.TestCase):
             for uri in ["http://localhost:8000", "https://antigo.example.com/auth/callback", f"{CONSOLE}/auth/callback"]:
                 self.assertIn(uri, upd)
 
+    def _set_kv(self, log):
+        return [l for l in log.splitlines() if SET_KV in l]
+
     def test_app_nova_com_segredo_antigo_regera(self):
         # cluster recriado: a app é nova, o segredo do cofre é da app antiga e não serve
         with tempfile.TemporaryDirectory() as tmp:
-            r, log = self._roda(tmp, STUB_APP_EXISTE="0")
+            r, log = self._roda(tmp, STUB_APP_EXISTE="0", STUB_KV_APPID="app-velha")
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(log.count("ad app credential reset"), 1)
-            self.assertEqual(log.count(SET_KV), 1)
+            self.assertEqual(len(self._set_kv(log)), 1)
             self._sem_segredo(r, log)
+
+    def test_segredo_de_outra_app_regera_com_tag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_KV_APPID="app-velha")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(log.count("ad app credential reset"), 1)
+            [linha] = self._set_kv(log)
+            self.assertIn("--tags appId=app-id-stub", linha)
+            self.assertEqual(self._recebido_pelo_oc(tmp), SEGREDO_APP)
+            self._sem_segredo(r, log)
+
+    def test_segredo_sem_tag_regera(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_KV_APPID="")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(log.count("ad app credential reset"), 1)
+            self.assertIn("--tags appId=app-id-stub", self._set_kv(log)[0])
+
+    def test_segredo_com_tag_da_app_nao_regera(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_KV_APPID="app-id-stub")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn("credential reset", log)
+            self.assertNotIn("secret set", log)
+
+    def test_rerun_depois_de_falha_no_secret_set_converge(self):
+        # run 1: cluster recriado, app nova, segredo antigo no cofre; o secret set falha
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_APP_EXISTE="0", STUB_KV_APPID="app-velha", STUB_KV_SET_FALHA="1")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertNotIn("oc create secret", log)
+        # run 2: a app já existe, o cofre continua com o segredo da app antiga
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_KV_APPID="app-velha")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn("ad app create", log)
+            self.assertEqual(log.count("ad app credential reset"), 1)
+            self.assertIn("--tags appId=app-id-stub", self._set_kv(log)[0])
+            self.assertEqual(self._recebido_pelo_oc(tmp), SEGREDO_APP)
+
+    def test_oc_sempre_no_kubeconfig_temporario_do_cluster(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("request-credential", log)
+            rc = next(l for l in log.splitlines() if "request-credential" in l)
+            self.assertIn("--context aro-teste", rc)
+            with open(os.path.join(tmp, "oc-globais")) as f:
+                globais = f.read().splitlines()
+            self.assertTrue(globais)
+            base = os.path.join(tmp, "t") + os.sep
+            for g in globais:
+                kc, ctx = g.split(" ")
+                self.assertTrue(kc.startswith("--kubeconfig=" + base), g)
+                self.assertTrue(kc.endswith("/kubeconfig"), g)
+                self.assertEqual(ctx, "--context=aro-teste")
+            self.assertIn("oc whoami --show-server", log)
+
+    def test_servidor_errado_nao_escreve(self):
+        # kubeconfig que cai no hub (in-cluster) em vez do cluster novo
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_OC_SERVER="https://api.hub.example.com:6443")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("https://api.hub.example.com:6443", r.stderr)
+            self.assertIn("https://api.teste.example.com:443", r.stderr)
+            self.assertNotIn("oc apply", log)
+            self.assertNotIn("oc create", log)
+            self.assertEqual(os.listdir(os.path.join(tmp, "t")), [])
+
+    def test_servidor_igual_com_barra_final(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_OC_SERVER="https://API.teste.example.com/")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("oc apply -f -", log)
 
     def test_segredo_em_soft_delete_recuperado(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -4,8 +4,8 @@
 #    1. login com o service principal (login-az.sh) e conferência do tenant;
 #    2. CONSOLE_URL/API_URL do cluster;
 #    3. app aro-hcp-<cluster> com as redirect URIs do console e do `oc`, e o service principal;
-#    4. client secret da app no cofre da plataforma (entra-<cluster>), gerado só quando falta
-#       (ou quando a app acabou de nascer); um segredo em soft-delete é recuperado;
+#    4. client secret da app no cofre da plataforma (entra-<cluster>, tag appId=<client id>),
+#       gerado só quando falta ou é de outra app; um segredo em soft-delete é recuperado;
 #    5. external-auth `entra` (só se ainda não existe);
 #    6. com a credencial admin temporária: Secret do console em openshift-config e
 #       clusterrolebinding aro-admin-<n> para cada admin.
@@ -64,7 +64,6 @@ ok "cluster $CLUSTER_NAME: API $API_URL, console $CONSOLE_URL"
 URIS_QUERO=("http://localhost:$ENTRA_CALLBACK_PORT" "$CONSOLE_URL/auth/callback")
 
 # ---- 3. App registration e service principal ---------------------------------
-APP_NOVA=0
 # em variável antes: uma falha do az (set -e) não pode virar "app não existe" e criar outra
 ids=$(az ad app list --display-name "$APP_NAME" --query "[].appId" -o tsv)
 IDS=(); [[ -z "$ids" ]] || mapfile -t IDS <<<"$ids"
@@ -88,7 +87,6 @@ elif (( ${#IDS[@]} == 1 )); then
 else
   CLIENT_ID=$(az ad app create --display-name "$APP_NAME" --sign-in-audience AzureADMyOrg \
     --web-redirect-uris "${URIS_QUERO[@]}" --query appId -o tsv)
-  APP_NOVA=1
   ok "app $APP_NAME criada ($CLIENT_ID)"
 fi
 if ! az ad sp show --id "$CLIENT_ID" -o none >/dev/null 2>&1; then
@@ -106,8 +104,14 @@ if ! segredo_existe && az keyvault secret show-deleted "${KV[@]}" --query recove
   segredo_existe || morre "não consegui recuperar $KV_SECRET em $PLATAFORMA_KEYVAULT: o segredo não voltou depois do recover"
   ok "segredo $KV_SECRET recuperado do soft-delete"
 fi
-if (( APP_NOVA )) || ! segredo_existe; then
-  # app nova: um segredo que já estava no cofre é de uma app antiga e não serve
+# A tag appId diz de qual app é o segredo: cluster recriado deixa no cofre o segredo da app
+# antiga, que não serve (sem tag = de outra app). Fica no cofre, então sobrevive a um rerun.
+segredo_da_app() {
+  local tag
+  tag=$(az keyvault secret show "${KV[@]}" --query tags.appId -o tsv 2>/dev/null) || return 1
+  [[ "$tag" == "$CLIENT_ID" ]]
+}
+if ! segredo_da_app; then
   gerar_segredo() {
     local valor
     valor=$(az ad app credential reset --id "$CLIENT_ID" --append --years "$ENTRA_SECRET_VALIDITY_YEARS" \
@@ -116,7 +120,7 @@ if (( APP_NOVA )) || ! segredo_existe; then
     printf '%s' "$valor" > "$TMPD/segredo-app"
   }
   tenta gerar_segredo || morre "az ad app credential reset falhou para $APP_NAME"
-  az keyvault secret set "${KV[@]}" --file "$TMPD/segredo-app" -o none
+  az keyvault secret set "${KV[@]}" --file "$TMPD/segredo-app" --tags "appId=$CLIENT_ID" -o none
   rm -f "$TMPD/segredo-app"
   ok "client secret novo gravado em $PLATAFORMA_KEYVAULT/$KV_SECRET (validade $ENTRA_SECRET_VALIDITY_YEARS ano(s))"
 else
@@ -140,13 +144,26 @@ else
 fi
 
 # ---- 6. Secret do console e RBAC, com a credencial admin temporária ----------
-export KUBECONFIG="$TMPD/kubeconfig"
-az aro hcp cluster request-credential -n "$CLUSTER_NAME" -g "$CUSTOMER_RG_NAME" --admin --file "$KUBECONFIG" -o none
+# Todo oc vai explicitamente para o kubeconfig temporário e o contexto do cluster novo: sem
+# isso, um kubeconfig inutilizável faria o client-go cair no ServiceAccount do pod, ou seja, no hub.
+KCFG="$TMPD/kubeconfig"
+CTX="aro-$CLUSTER_NAME"
+spoke() { oc --kubeconfig="$KCFG" --context="$CTX" "$@"; }
+az aro hcp cluster request-credential -n "$CLUSTER_NAME" -g "$CUSTOMER_RG_NAME" --admin \
+  --context "$CTX" --file "$KCFG" -o none
+
+# https://Host:443/ == https://host (porta padrão e barra final não contam)
+normaliza_url() { local u=${1,,}; u=${u%/}; [[ "$u" == https://* ]] && u=${u%:443}; echo "$u"; }
+SERVIDOR=$(spoke whoami --show-server) \
+  || morre "a credencial admin de $CLUSTER_NAME não funcionou (oc whoami --show-server falhou)"
+[[ "$(normaliza_url "$SERVIDOR")" == "$(normaliza_url "$API_URL")" ]] \
+  || morre "o kubeconfig aponta para $SERVIDOR, não para a API de $CLUSTER_NAME ($API_URL): nada foi gravado"
+ok "credencial admin aponta para $SERVIDOR"
 
 # O nome só aparece em authentication.config depois que o external-auth é aplicado (README 6.4)
 inicio=$SECONDS
 while :; do
-  SECRET_NAME=$(oc get authentication.config cluster \
+  SECRET_NAME=$(spoke get authentication.config cluster \
     -o jsonpath='{.spec.oidcProviders[0].oidcClients[?(@.componentName=="console")].clientSecret.name}' 2>/dev/null || true)
   [[ -z "$SECRET_NAME" ]] || break
   (( SECONDS - inicio < ESPERA )) \
@@ -156,14 +173,14 @@ done
 [[ "$SECRET_NAME" =~ ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$ ]] || morre "nome de Secret inesperado em authentication.config: $SECRET_NAME"
 
 az keyvault secret download "${KV[@]}" --file "$TMPD/clientSecret"
-oc create secret generic "$SECRET_NAME" -n openshift-config --from-file=clientSecret="$TMPD/clientSecret" \
-  --dry-run=client -o yaml | oc apply -f -
+spoke create secret generic "$SECRET_NAME" -n openshift-config --from-file=clientSecret="$TMPD/clientSecret" \
+  --dry-run=client -o yaml | spoke apply -f -
 rm -f "$TMPD/clientSecret"
 ok "Secret openshift-config/$SECRET_NAME aplicado"
 
 for i in "${!ADMINS[@]}"; do
-  oc create clusterrolebinding "aro-admin-$i" --clusterrole=cluster-admin --user="${ADMINS[$i]}" \
-    --dry-run=client -o yaml | oc apply -f -
+  spoke create clusterrolebinding "aro-admin-$i" --clusterrole=cluster-admin --user="${ADMINS[$i]}" \
+    --dry-run=client -o yaml | spoke apply -f -
 done
 if (( ${#ADMINS[@]} )); then ok "cluster-admin para: ${ADMINS[*]}"; fi
 ok "login pelo Entra ID pronto: client id $CLIENT_ID, issuer https://login.microsoftonline.com/${AZURE_TENANT_ID}/v2.0"
