@@ -70,4 +70,4 @@ job:
   image: ""                    # imagem com az, jq e oc
   imageTag: latest
   cliImage: ""
-  timeoutSeconds: 3600
+  timeoutSeconds: 7200

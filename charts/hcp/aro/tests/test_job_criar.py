@@ -56,6 +56,13 @@ class TestJobCriarScript(unittest.TestCase):
             self.assertNotIn(SEGREDO, r.stdout)
             self.assertNotIn(SEGREDO, r.stderr)
 
+    def test_segredo_com_hifen_vai_em_um_argumento(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self._roda(tmp, AZURE_CLIENT_SECRET="-abc~123")
+            self.assertIn(" --password=-abc~123", self._log(tmp))
+            self.assertNotIn("-abc~123", r.stdout)
+            self.assertNotIn("-abc~123", r.stderr)
+
     def test_verificar_com_service_principal(self):
         with tempfile.TemporaryDirectory() as tmp:
             self._roda(tmp, script="prereqs-azure.sh", args=("verificar",), STUB_USER_TYPE="servicePrincipal")
@@ -79,7 +86,7 @@ class TestJobCriarRender(unittest.TestCase):
         self.assertEqual(ann["argocd.argoproj.io/sync-wave"], "10")
         self.assertEqual(ann["argocd.argoproj.io/sync-options"], "Replace=true")
         self.assertEqual(job["spec"]["backoffLimit"], 1)
-        self.assertEqual(job["spec"]["activeDeadlineSeconds"], 3600)
+        self.assertEqual(job["spec"]["activeDeadlineSeconds"], 7200)
         self.assertNotIn("ttlSecondsAfterFinished", job["spec"])
         pod = job["spec"]["template"]["spec"]
         c = pod["containers"][0]
@@ -99,6 +106,13 @@ class TestJobCriarRender(unittest.TestCase):
             self.assertNotIn("clientSecret", v)
             self.assertNotIn("AZURE_CLIENT_SECRET=", v)
         self.assertEqual(pod["initContainers"][0]["image"], "quay.io/exemplo/cli")
+        for cont in [pod["initContainers"][0], c]:
+            sc = cont["securityContext"]
+            self.assertIs(sc["allowPrivilegeEscalation"], False)
+            self.assertEqual(sc["capabilities"]["drop"], ["ALL"])
+            self.assertIs(sc["runAsNonRoot"], True)
+            self.assertEqual(sc["seccompProfile"]["type"], "RuntimeDefault")
+            self.assertNotIn("runAsUser", sc)
 
     def test_rbac_render(self):
         docs = render(VALIDO)

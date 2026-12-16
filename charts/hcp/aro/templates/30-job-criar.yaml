@@ -17,12 +17,22 @@ spec:
       initContainers:
         - name: oc
           image: {{ .Values.job.cliImage | default "registry.redhat.io/openshift4/ose-cli:latest" | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            runAsNonRoot: true
+            seccompProfile: { type: RuntimeDefault }
           command: ["cp", "/usr/bin/oc", "/ferramentas/oc"]
           volumeMounts:
             - { name: ferramentas, mountPath: /ferramentas }
       containers:
         - name: criar
           image: {{ printf "%s:%s" (.Values.job.image | default "mcr.microsoft.com/azure-cli") .Values.job.imageTag | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            runAsNonRoot: true
+            seccompProfile: { type: RuntimeDefault }
           command: ["bash", "-c", "export PATH=/ferramentas:$PATH; exec bash /scripts/job-criar.sh"]
           envFrom:
             - secretRef:

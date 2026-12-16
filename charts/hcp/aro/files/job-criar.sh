@@ -15,8 +15,9 @@ for v in AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_CLIENT_ID AZURE_CLIENT_SECR
   [[ -n "${!v:-}" ]] || { echo "  ✘ variável $v vazia" >&2; exit 1; }
 done
 
-az login --service-principal -u "$AZURE_CLIENT_ID" -p "$AZURE_CLIENT_SECRET" \
-  --tenant "$AZURE_TENANT_ID" -o none
+# --opção=valor: um segredo que começa com "-" não pode ser lido como opção
+az login --service-principal --username="$AZURE_CLIENT_ID" --password="$AZURE_CLIENT_SECRET" \
+  --tenant="$AZURE_TENANT_ID" -o none
 az account set --subscription "$AZURE_SUBSCRIPTION_ID" -o none
 
 if [[ "$AZURE_TENANT_ID" != "$PLATAFORMA_TENANT_ID" ]]; then
