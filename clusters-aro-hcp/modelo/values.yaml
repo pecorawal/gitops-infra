@@ -1,0 +1,58 @@
+# =============================================================================
+#  MODELO DE CLUSTER ARO HCP -- copie este diretório para criar um cluster novo
+# =============================================================================
+#  cp -r clusters-aro-hcp/modelo clusters-aro-hcp/<seu-cluster>
+#  # edite clusters-aro-hcp/<seu-cluster>/values.yaml
+#  helm template t charts/hcp/aro -f clusters-aro-hcp/<seu-cluster>/values.yaml > /dev/null
+#  git add clusters-aro-hcp/<seu-cluster> && git commit && git push   # branch devops
+#
+#  CONVENÇÃO DOS PLACEHOLDERS
+#    Tudo entre <MAIUSCULAS> precisa ser substituído. O chart FALHA o render e lista
+#    o que sobrou, então um esquecimento aparece como erro, e não como cluster errado.
+#    O modelo é ignorado pelo ApplicationSet: ele nunca vira cluster.
+#
+#  REGRAS
+#    1. NUNCA use uma linha "---" neste arquivo: o Helm lê só o primeiro documento.
+#    2. O nome do diretório tem que ser IGUAL a clusterName (label DNS-1123).
+#    3. NENHUM segredo aqui. A credencial do SP vem do Key Vault da plataforma
+#       (sp-<apelido>) pelo ESO; o client secret da app do Entra ID é criado e
+#       guardado no cofre (entra-<cluster>) pelo próprio Job.
+#
+#  Valores que não aparecem aqui têm padrão em charts/hcp/aro/values.yaml.
+#  Guia completo: charts/hcp/aro/README.md
+# =============================================================================
+
+# ---- IDENTIDADE -------------------------------------------------------------
+clusterName: "<CLUSTER_NAME>"    # == nome deste diretório; vira o namespace no hub
+environment: dev                 # rótulo livre (dev, des, hml, prd...)
+
+# ---- AZURE / PLATAFORMA -----------------------------------------------------
+azure:
+  credentials: "<CREDENTIALS_ALIAS>"        # apelido: lê o segredo sp-<apelido> do Key Vault
+  platformTenantId: "<PLATFORM_TENANT_ID>"  # tenant do hub; credencial de outro tenant é recusada
+  platformKeyVault: "<PLATFORM_KEYVAULT>"   # cofre onde o Job grava entra-<cluster>
+
+# ---- ARO HCP ----------------------------------------------------------------
+aroHcp:
+  location: "<AZURE_REGION>"     # ex.: canadacentral (região com ARO HCP)
+  version: "<CLUSTER_VERSION>"   # X.Y do control plane, ex.: 4.22
+  # Demais campos (resourceGroup, vnet, subnets, nsg, kms, nodePool...) têm padrão derivado
+  # do nome do cluster. Sobrescreva só o que precisar; o KMS é sempre obrigatório.
+  # nodePool:
+  #   vmSize: Standard_D8s_v6
+  #   replicas: 3
+
+# ---- LOGIN DO ENTRA ID ------------------------------------------------------
+entraId:
+  enabled: true
+  admins:                        # UPNs (preferred_username) que recebem cluster-admin
+    - "<ADMIN_UPN>"              # ex.: fulano@empresa.com
+
+# ---- ACM --------------------------------------------------------------------
+acm:
+  clusterSet: non-pro            # ManagedClusterSet do ACM
+  # labels e addons: padrões de charts/hcp/aro/values.yaml (iguais aos de clusters/).
+  # NÃO remova replicate-to-argocd se sobrescrever as labels.
+
+# ---- JOBS -------------------------------------------------------------------
+# job.image / job.cliImage: vazios usam os padrões do chart (ver o README, "Imagens dos Jobs").

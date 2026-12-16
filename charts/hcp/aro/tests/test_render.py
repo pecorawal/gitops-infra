@@ -51,6 +51,13 @@ class TestRender(unittest.TestCase):
         err = render_falha(VALIDO, "aroHcp.location=<AZURE_REGION>")
         self.assertIn("aroHcp.location", err)
 
+    def test_placeholder_e_reportado_antes_da_allowlist(self):
+        err = render_falha(VALIDO, "aroHcp.location=<AZURE_REGION>", "clusterName=<NOME>")
+        self.assertIn("ainda por preencher", err)
+        self.assertIn("aroHcp.location", err)
+        self.assertIn("clusterName", err)
+        self.assertNotIn("caracteres invalidos", err)
+
     def test_falha_kms_desligado(self):
         err = render_falha(VALIDO, "aroHcp.kms.enabled=false")
         self.assertIn("kms", err)

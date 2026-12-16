@@ -1,0 +1,55 @@
+# ---------------------------------------------------------------------------
+#  CLUSTERS ARO HCP POR GITOPS
+# ---------------------------------------------------------------------------
+#  Varre clusters-aro-hcp/*/values.yaml e, para cada arquivo, cria uma Application
+#  "aro-hcp-<cluster>" que renderiza charts/hcp/aro: Jobs no hub criam o cluster,
+#  configuram o login do Entra ID e o importam no ACM.
+#
+#  Adicionar um cluster = copiar clusters-aro-hcp/modelo, preencher e commitar na
+#  branch devops. O modelo em si é excluído (tem <MAIUSCULAS> e não renderiza).
+#
+#  Sem "prune": apagar o diretório do cluster NÃO apaga o ManagedCluster nem os
+#  Jobs. A destruição é manual (README do chart, "Remover um cluster").
+#
+#  Aplicar no hub (fica aqui, em raiz/, e não em manifestos/, para não ser lido
+#  pela raiz main):  oc apply -f bootstrap/1-clusters/raiz/appset-aro-hcp.yaml
+#
+#  AO REPLICAR EM OUTRO <nome-do-projeto/cliente>: TROQUE os dois repoURL abaixo.
+# ---------------------------------------------------------------------------
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: aro-hcp-clusters
+  namespace: openshift-gitops
+spec:
+  goTemplate: false
+  generators:
+    - git:
+        repoURL: 'https://github.com/pecorawal/gitops-infra.git'
+        revision: devops
+        files:
+          - path: "clusters-aro-hcp/*/values.yaml"
+          - path: "clusters-aro-hcp/modelo/values.yaml"
+            exclude: true
+  template:
+    metadata:
+      name: 'aro-hcp-{{path.basename}}'
+    spec:
+      project: default
+      source:
+        repoURL: 'https://github.com/pecorawal/gitops-infra.git'
+        targetRevision: devops
+        path: charts/hcp/aro
+        helm:
+          releaseName: '{{path.basename}}'
+          # ../../../ leva de charts/hcp/aro até a raiz do repositório.
+          valueFiles:
+            - '../../../{{path}}/values.yaml'
+      destination:
+        server: 'https://kubernetes.default.svc'
+        namespace: openshift-gitops
+      syncPolicy:
+        automated:
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=false

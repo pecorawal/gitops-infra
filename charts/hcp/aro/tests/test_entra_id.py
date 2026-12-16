@@ -42,7 +42,10 @@ class TestEntraIdScript(unittest.TestCase):
         r = subprocess.run(["bash", os.path.join(copia, "entra-id.sh")], cwd=tmp, env=env,
                            capture_output=True, text=True)
         caminho = os.path.join(tmp, "az.log")
-        log = open(caminho).read() if os.path.exists(caminho) else ""
+        log = ""
+        if os.path.exists(caminho):
+            with open(caminho) as f:
+                log = f.read()
         return r, log
 
     def _sem_segredo(self, r, log):

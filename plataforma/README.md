@@ -37,7 +37,7 @@ plataforma/
                                            ├─ hub-acm         operadores/acm
                                            ├─ hub-acs         operadores/acs
                                            ├─ hub-quay        operadores/quay
-                                           └─ hub-eso         operadores/eso   (desligado por padrão)
+                                           └─ hub-eso         operadores/eso   (ligado por padrão)
 ```
 
 ### Quem decide o quê
@@ -239,6 +239,27 @@ QuayRegistry fica em `ConfigInvalid` até o Secret existir e sobe sozinho em seg
 > Uma Azure Policy que proíba chave de acesso (*shared key*) em storage accounts impede este modelo.
 > Nesse caso, a criação falha com `RequestDisallowedByPolicy` ou o Quay não consegue gravar: peça a
 > exceção para esta conta ou use outro storage.
+
+### 3b. Cofre da plataforma e Secret do ESO (só para clusters ARO HCP por GitOps)
+
+O ESO vem **ligado** no catálogo, e o `ClusterSecretStore` `azure-kv-plataforma` lê o Key Vault onde
+ficam `sp-<apelido>` e `entra-<cluster>` do [chart `hcp/aro`](../charts/hcp/aro/README.md). Uma vez (o Secret só pode ser criado depois do passo 4, quando o ESO já criou o namespace
+`external-secrets`):
+
+```bash
+./bootstrap/0-hub/scripts/keyvault-plataforma.sh -n <cofre> -g <rg> -l <região> \
+    --eso-sp <appId-do-eso> --sp <appId-do-sp-do-cluster> [--dry-run]
+oc create secret generic azure-kv-eso -n external-secrets \
+  --from-literal=clientId=<APP_ID> --from-literal=clientSecret=<SECRET>
+```
+
+Depois preencha e ligue `clusterSecretStore.azureKv` (`enabled`, `vaultUrl`, `tenantId`) em
+[`operadores/eso/values.yaml`](operadores/eso/values.yaml). O store só atende namespaces com o label
+`hcp.gitops/cluster: "true"`. O Secret é a única credencial manual e **não vai para o Git**.
+
+> **Atenção:** com o ESO ligado no catálogo, **enviar a branch `devops` faz a `plataforma-raiz`
+> instalar o operador no hub vivo**. Sem clusters ARO HCP por GitOps, desligue-o antes
+> (`operadores.eso.enabled: false`).
 
 ### 4. Raiz da plataforma
 

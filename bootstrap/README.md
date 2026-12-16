@@ -13,12 +13,13 @@ bootstrap/
 │   ├── 00-gitops-operator.yaml    instala o OpenShift GitOps
 │   ├── 01-argocd-rbac.yaml        cluster-admin para o Argo CD
 │   ├── 02-raiz-plataforma.yaml    raiz → plataforma/catalogo (ACM, ACS, Quay, Pipelines, ESO)
-│   └── scripts/                   o que cria recurso fora do cluster (storage do Quay)
+│   └── scripts/                   o que cria recurso fora do cluster (storage do Quay, Key Vault da plataforma)
 ├── 1-clusters/                deploy de clusters: provisionar (Hive/ACM) e importar
 │   ├── raiz/                      aplicado à mão
 │   │   ├── 00-rbac-acm.yaml           RBAC do Argo CD sobre ACM/Hive (antes do root-main)
 │   │   ├── root-main.yaml             raiz → 1-clusters/manifestos/ (branch main)
 │   │   ├── root-clusters.yaml         alternativa ao root-main: use um OU outro
+│   │   ├── appset-aro-hcp.yaml        ApplicationSet dos clusters ARO HCP (clusters-aro-hcp/, branch devops)
 │   │   └── provision-standalone.yaml  Application avulsa, só para diagnóstico
 │   └── manifestos/                lido pela raiz: GitOpsCluster, ApplicationSets, ClusterSets, Placements
 └── 2-aplicacoes/              deploy de aplicações
@@ -32,19 +33,25 @@ bootstrap/
 | Etapa | O que se aplica à mão | Guia |
 |---|---|---|
 | — | O cluster-raiz (ARO HCP), criado pelos scripts | [`devops/aro-hcp/`](../devops/aro-hcp/README.md) |
-| 0 | `0-hub/00`, `01`, o script do Quay (se ligado) e `02` | [`plataforma/`](../plataforma/README.md) |
-| 1 | `1-clusters/raiz/00-rbac-acm.yaml` e depois `root-main.yaml` | [`docs/main/`](../docs/main/00-visao-geral.md) |
+| 0 | `0-hub/00`, `01`, o script do Quay (se ligado), o `keyvault-plataforma.sh` e o Secret do ESO (se for criar clusters ARO HCP) e `02` | [`plataforma/`](../plataforma/README.md) |
+| 1 | `1-clusters/raiz/00-rbac-acm.yaml`, `root-main.yaml` e, para clusters ARO HCP por Jobs, `appset-aro-hcp.yaml` | [`docs/main/`](../docs/main/00-visao-geral.md), [`charts/hcp/aro/`](../charts/hcp/aro/README.md) |
 | 2 | As raízes de `2-aplicacoes/` que o ambiente usa | [`devops/`](../devops/README.md), [`seguranca/`](../seguranca/README.md) |
 
 ```bash
 # 0. hub
 oc apply -f bootstrap/0-hub/00-gitops-operator.yaml
 oc apply -f bootstrap/0-hub/01-argocd-rbac.yaml
+#    cofre dos segredos dos clusters ARO HCP (ver plataforma/README.md), uma vez:
+./bootstrap/0-hub/scripts/keyvault-plataforma.sh -n <cofre> -g <rg> -l <região> --eso-sp <appId-do-eso> --sp <appId-do-sp>
 oc apply -f bootstrap/0-hub/02-raiz-plataforma.yaml
+#    Secret do ESO, assim que o namespace external-secrets existir (o operador o cria):
+oc create secret generic azure-kv-eso -n external-secrets \
+  --from-literal=clientId=<APP_ID> --from-literal=clientSecret=<SECRET>
 
 # 1. clusters
 oc apply -f bootstrap/1-clusters/raiz/00-rbac-acm.yaml
 oc apply -f bootstrap/1-clusters/raiz/root-main.yaml
+oc apply -f bootstrap/1-clusters/raiz/appset-aro-hcp.yaml      # clusters ARO HCP (charts/hcp/aro)
 
 # 2. aplicações (as que o ambiente usa)
 oc apply -f bootstrap/2-aplicacoes/root-devops.yaml
@@ -52,6 +59,14 @@ oc apply -f bootstrap/2-aplicacoes/root-devops.yaml
 
 Cada raiz aponta para a branch em que o seu conteúdo vive (`targetRevision`): `main` para clusters
 e `workloads/`, `devops` para a plataforma e a esteira, e `seguranca` para as políticas do ACS.
+
+O ESO já vem **ligado** no catálogo (`plataforma/catalogo/values.yaml`). Ao enviar a branch `devops`,
+a `plataforma-raiz` que está no hub **instala o operador no hub vivo**. O `ClusterSecretStore`
+`azure-kv-plataforma` só é criado depois que `clusterSecretStore.azureKv` é preenchido e ligado em
+[`plataforma/operadores/eso/values.yaml`](../plataforma/operadores/eso/values.yaml). O
+`appset-aro-hcp.yaml` lê a branch `devops` e fica em `raiz/`, não em `manifestos/`, para a raiz
+`main` não o aplicar. Os clusters nascem de `clusters-aro-hcp/<nome>/values.yaml`
+([guia do chart](../charts/hcp/aro/README.md)).
 
 ## Antes do merge para a `main`
 

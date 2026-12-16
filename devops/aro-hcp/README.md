@@ -19,6 +19,11 @@ por GitOps (`bootstrap/1-clusters/`, `clusters/`), e a esteira da branch `devops
  ACM + GitOps + Pipelines ── 6 ──────────▶  o cluster vira o hub
 ```
 
+> **Os scripts moram no chart.** `prereqs-azure.sh`, `criar-cluster.sh` e `lib-az.sh` aqui são
+> **links simbólicos** para [`charts/hcp/aro/files/`](../../charts/hcp/aro/files/): o roteiro manual
+> continua com os mesmos comandos `./devops/aro-hcp/*.sh`. Para criar **outros** clusters por GitOps
+> (Jobs no hub), veja o [chart `hcp/aro`](../../charts/hcp/aro/README.md).
+
 ## Dois caminhos: terminal ou portal
 
 O passo 1 (pré-requisitos do Azure) pode ser feito inteiro **pelo terminal** ou inteiro **pelo

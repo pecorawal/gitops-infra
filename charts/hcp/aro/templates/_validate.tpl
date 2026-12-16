@@ -29,6 +29,11 @@
 {{- if not .Values.azure.credentials -}}
 {{- fail "azure.credentials vazio: informe o apelido do segredo sp-<apelido> no Key Vault da plataforma." -}}
 {{- end -}}
+{{- /* Placeholders primeiro: quem preenche o modelo vê a lista completa antes de qualquer outra regra. */ -}}
+{{- $pend := include "aro.pendentes" (dict "v" .Values "p" "" "acc" (list)) | fromJsonArray -}}
+{{- if $pend -}}
+{{- fail (printf "\n\nCluster %q: valor(es) ainda por preencher no values.yaml:\n  - %s\n" .Values.clusterName (join "\n  - " (sortAlpha (mustUniq $pend)))) -}}
+{{- end -}}
 {{- if not .Values.aroHcp.kms.enabled -}}
 {{- fail "aroHcp.kms.enabled=false nao e aceito: o KMS e sempre obrigatorio no ARO HCP." -}}
 {{- end -}}
@@ -51,10 +56,6 @@
 {{- if not (regexMatch "^[A-Za-z0-9._/:@-]*$" (toString $valor)) -}}
 {{- fail (printf "%s com caracteres invalidos (%q): so letras, numeros e . _ / : @ - sao aceitos, pois o valor entra no aro-hcp.env." $campo (toString $valor)) -}}
 {{- end -}}
-{{- end -}}
-{{- $pend := include "aro.pendentes" (dict "v" .Values "p" "" "acc" (list)) | fromJsonArray -}}
-{{- if $pend -}}
-{{- fail (printf "\n\nCluster %q: valor(es) ainda por preencher no values.yaml:\n  - %s\n" .Values.clusterName (join "\n  - " (sortAlpha (mustUniq $pend)))) -}}
 {{- end -}}
 {{- /* entraId vai para o Job por env (não pelo aro-hcp.env), mas o script confia nesses formatos. */ -}}
 {{- $e := .Values.entraId -}}
