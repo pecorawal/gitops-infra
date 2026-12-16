@@ -9,6 +9,10 @@
   {{- range $k, $x := .v -}}
     {{- $acc = include "aro.pendentes" (dict "v" $x "p" (printf "%s.%s" $.p $k) "acc" $acc) | fromJsonArray -}}
   {{- end -}}
+{{- else if kindIs "slice" .v -}}
+  {{- range $i, $x := .v -}}
+    {{- $acc = include "aro.pendentes" (dict "v" $x "p" (printf "%s[%d]" $.p $i) "acc" $acc) | fromJsonArray -}}
+  {{- end -}}
 {{- else if kindIs "string" .v -}}
   {{- if or (regexMatch "<[A-Z_]{2,}>" .v) (contains "PLACEHOLDER" .v) -}}
     {{- $acc = append $acc $.p -}}
@@ -27,6 +31,26 @@
 {{- end -}}
 {{- if not .Values.aroHcp.kms.enabled -}}
 {{- fail "aroHcp.kms.enabled=false nao e aceito: o KMS e sempre obrigatorio no ARO HCP." -}}
+{{- end -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" .Values.clusterName) -}}
+{{- fail (printf "clusterName %q invalido: use um label DNS-1123 (minusculas, numeros e hifen; comeca e termina com alfanumerico)." .Values.clusterName) -}}
+{{- end -}}
+{{- /* Todo valor que vai para o aro-hcp.env (lido com source) so aceita caracteres seguros. */ -}}
+{{- $a := .Values.aroHcp -}}
+{{- $env := dict
+  "aroHcp.location" $a.location "aroHcp.resourceGroup" $a.resourceGroup
+  "aroHcp.vnet.name" $a.vnet.name "aroHcp.vnet.cidr" $a.vnet.cidr
+  "aroHcp.subnets.workers.name" $a.subnets.workers.name "aroHcp.subnets.workers.cidr" $a.subnets.workers.cidr
+  "aroHcp.subnets.integration.name" $a.subnets.integration.name "aroHcp.subnets.integration.cidr" $a.subnets.integration.cidr
+  "aroHcp.nsg" $a.nsg "aroHcp.kms.enabled" $a.kms.enabled
+  "aroHcp.kms.keyVaultName" $a.kms.keyVaultName "aroHcp.kms.keyName" $a.kms.keyName
+  "aroHcp.version" $a.version "aroHcp.channelGroup" $a.channelGroup
+  "aroHcp.nodePool.name" $a.nodePool.name "aroHcp.nodePool.version" $a.nodePool.version
+  "aroHcp.nodePool.vmSize" $a.nodePool.vmSize "aroHcp.nodePool.replicas" $a.nodePool.replicas -}}
+{{- range $campo, $valor := $env -}}
+{{- if not (regexMatch "^[A-Za-z0-9._/:@-]*$" (toString $valor)) -}}
+{{- fail (printf "%s com caracteres invalidos (%q): so letras, numeros e . _ / : @ - sao aceitos, pois o valor entra no aro-hcp.env." $campo (toString $valor)) -}}
+{{- end -}}
 {{- end -}}
 {{- $pend := include "aro.pendentes" (dict "v" .Values "p" "" "acc" (list)) | fromJsonArray -}}
 {{- if $pend -}}
