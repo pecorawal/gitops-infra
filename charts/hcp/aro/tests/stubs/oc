@@ -3,6 +3,12 @@
 #   Exige --kubeconfig=<f> e --context=<c> antes do subcomando, com <c> presente em <f>
 #   (o kubeconfig do az stub); grava "--kubeconfig=... --context=..." em $STUB_DIR/oc-globais
 #   e registra no log só "oc <subcomando ...>".
+#   Sem --kubeconfig = chamada ao hub (ServiceAccount do pod, Job importar): vale só com KUBECONFIG
+#   fora do ambiente; grava "KUBECONFIG=<valor>" em $STUB_DIR/oc-hub. Atende:
+#     get managedcluster <c> -o jsonpath=...  -> "True" com STUB_OC_MC_AVAILABLE=1
+#     create secret generic ... --from-file=kubeconfig=<f> -> yaml (com o conteúdo de <f>) no stdout;
+#       o conteúdo vai para $STUB_DIR/oc-from-file-kubeconfig
+#     apply -f - -> lê o stdin; STUB_OC_APPLY_FALHA=1 faz falhar
 #   STUB_OC_SERVER    resposta de `whoami --show-server` (padrão https://api.teste.example.com:443)
 #   STUB_OC_VAZIO_N   quantas leituras de authentication.config voltam vazias antes do nome
 #   STUB_OC_SECRET_NAME  nome do Secret do console (padrão entra-console-openshift-console)
@@ -14,6 +20,26 @@ while [[ "${1:-}" == --kubeconfig=* || "${1:-}" == --context=* ]]; do
 done
 [[ -z "${STUB_LOG:-}" ]] || printf 'oc %s\n' "$*" >> "$STUB_LOG"
 [[ -z "${STUB_DIR:-}" ]] || printf -- '--kubeconfig=%s --context=%s\n' "$kc" "$ctx" >> "$STUB_DIR/oc-globais"
+if [[ -z "$kc" ]]; then
+  [[ -z "${KUBECONFIG:-}" ]] || { echo "oc stub: chamada ao hub com KUBECONFIG=$KUBECONFIG" >&2; exit 1; }
+  [[ -z "${STUB_DIR:-}" ]] || echo "KUBECONFIG=${KUBECONFIG:-}" >> "$STUB_DIR/oc-hub"
+  case "$1" in
+    get) [[ "${STUB_OC_MC_AVAILABLE:-0}" != 1 ]] || echo True; exit 0 ;;
+    create)
+      for a in "$@"; do
+        if [[ "$a" == --from-file=kubeconfig=* ]]; then
+          cat "${a#--from-file=kubeconfig=}" > "$STUB_DIR/oc-from-file-kubeconfig"
+          echo "apiVersion: v1"; echo "kind: Secret"; echo "data:"; echo "  kubeconfig: $(base64 -w0 < "$STUB_DIR/oc-from-file-kubeconfig")"
+          echo "  raw: $(cat "$STUB_DIR/oc-from-file-kubeconfig")"
+        fi
+      done
+      exit 0 ;;
+    apply) cat >/dev/null
+      [[ "${STUB_OC_APPLY_FALHA:-0}" != 1 ]] || { echo "oc stub: apply falhou" >&2; exit 1; }
+      echo "secret/auto-import-secret configured"; exit 0 ;;
+  esac
+  exit 0
+fi
 [[ -n "$kc" && -r "$kc" ]] || { echo "oc stub: sem --kubeconfig legível" >&2; exit 1; }
 [[ -n "$ctx" ]] && grep -qx "context: $ctx" "$kc" || { echo "oc stub: contexto '$ctx' não está no kubeconfig" >&2; exit 1; }
 case "$1" in

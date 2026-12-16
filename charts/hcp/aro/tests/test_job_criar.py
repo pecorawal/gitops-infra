@@ -120,7 +120,7 @@ class TestJobCriarRender(unittest.TestCase):
         self.assertTrue({"ServiceAccount", "Role", "RoleBinding", "ClusterRole", "ClusterRoleBinding"} <= tipos)
         role = next(d for d in docs if d["kind"] == "Role")
         self.assertEqual(role["metadata"]["namespace"], "teste-aro")
-        self.assertEqual(sorted(role["rules"][0]["verbs"]), ["create", "delete", "get", "update"])
+        self.assertEqual(sorted(role["rules"][0]["verbs"]), ["create", "delete", "get", "patch", "update"])
         cr = next(d for d in docs if d["kind"] == "ClusterRole")
         self.assertEqual(cr["rules"][0]["resourceNames"], ["teste-aro"])
 

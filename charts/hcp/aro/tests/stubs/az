@@ -75,7 +75,7 @@ case "$1" in
                 *api.url*) echo "https://api.teste.example.com:443" ;;
               esac ;;
         external-auth) [[ "$5" == show && "${STUB_EXTERNAL_AUTH:-falta}" != existe ]] && exit 1 ;;
-        request-credential) f=$(opt --file "$@"); [[ -z "$f" ]] || echo "context: $(opt --context "$@")" > "$f" ;;
+        request-credential) f=$(opt --file "$@"); [[ -z "$f" ]] || { echo "context: $(opt --context "$@")"; echo "KUBECONFIG-FALSO"; } > "$f" ;;
       esac
     fi
     exit 0 ;;
