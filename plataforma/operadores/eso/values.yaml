@@ -29,3 +29,20 @@ externalSecretsConfig:
   controllerConfig: {}
   # Repassado como está para spec.appConfig, ex.: {logLevel: 2}
   appConfig: {}
+
+# ClusterSecretStore do cofre da plataforma (Azure Key Vault), lido pelos charts
+# charts/hcp/aro. Fica desligado até o operador criar o cofre
+# (bootstrap/0-hub/scripts/keyvault-plataforma.sh) e preencher vaultUrl e tenantId.
+clusterSecretStore:
+  azureKv:
+    enabled: false
+    name: azure-kv-plataforma
+    vaultUrl: "<KEYVAULT_URL>"     # ex.: https://kv-plataforma.vault.azure.net
+    tenantId: "<TENANT_ID>"        # tenant do cofre
+    # Secret com o SP do ESO (só leitura no cofre). Não vai para o Git: crie uma vez,
+    # com o appId/secret impressos por keyvault-plataforma.sh ou do seu SP:
+    #   oc create secret generic azure-kv-eso -n external-secrets \
+    #     --from-literal=clientId=<APP_ID> --from-literal=clientSecret=<SECRET>
+    authSecretRef:
+      namespace: external-secrets
+      name: azure-kv-eso

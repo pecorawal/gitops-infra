@@ -72,6 +72,6 @@ operadores:
   # externos (Azure Key Vault, Vault, AWS…). Sobe só o operador e a instância;
   # SecretStores/ExternalSecrets são dos times (ver o README do chart).
   eso:
-    enabled: false
+    enabled: true
     canal: stable-v1              # external-secrets-operator.v1.x
     syncWave: "1"
