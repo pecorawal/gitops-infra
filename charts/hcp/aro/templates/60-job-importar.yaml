@@ -43,13 +43,17 @@ spec:
             - { name: AZURE_CONFIG_DIR, value: /tmp/az/.azure }
             - { name: PLATAFORMA_TENANT_ID, value: {{ .Values.azure.platformTenantId | quote }} }
             - { name: ARO_HCP_ENV, value: /scripts/aro-hcp.env }
+            - { name: SEGREDOS_DIR, value: /segredos }
           volumeMounts:
             - { name: scripts, mountPath: /scripts, readOnly: true }
             - { name: ferramentas, mountPath: /ferramentas }
             - { name: az, mountPath: /tmp/az }
+            - { name: segredos, mountPath: /segredos }
       volumes:
         - name: scripts
           configMap:
             name: aro-hcp-{{ .Values.clusterName }}
         - { name: ferramentas, emptyDir: {} }
         - { name: az, emptyDir: {} }
+        # kubeconfig e client secret temporários: em memória, somem com o pod
+        - { name: segredos, emptyDir: { medium: Memory } }

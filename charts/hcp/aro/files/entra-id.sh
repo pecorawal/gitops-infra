@@ -39,7 +39,8 @@ source "$AQUI/login-az.sh"   # login do SP e conferência do tenant (exit 2 se o
 source "$ARO_HCP_ENV"        # CLUSTER_NAME, CUSTOMER_RG_NAME
 
 umask 077
-TMPD=$(mktemp -d)
+# SEGREDOS_DIR: emptyDir em memória do Job; nada de kubeconfig/segredo no disco do nó se o pod morrer
+TMPD=$(mktemp -d "${SEGREDOS_DIR:-${TMPDIR:-/tmp}}/aro-hcp.XXXXXXXX")
 trap 'rm -rf "$TMPD"' EXIT
 
 APP_NAME="aro-hcp-$CLUSTER_NAME"

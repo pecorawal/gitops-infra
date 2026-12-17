@@ -9,6 +9,17 @@ import unittest
 from helpers import render
 from test_scripts import ENV_BASE, FILES, STUBS, escreve_env
 
+
+def verifica_segredos_em_memoria(t, job, container):
+    """kubeconfig/segredo temporários num emptyDir em memória: não sobram no disco do nó."""
+    pod = job["spec"]["template"]["spec"]
+    vols = {v["name"]: v for v in pod["volumes"]}
+    t.assertEqual(vols["segredos"]["emptyDir"], {"medium": "Memory"})
+    [c] = [x for x in pod["containers"] if x["name"] == container]
+    t.assertIn({"name": "segredos", "mountPath": "/segredos"}, c["volumeMounts"])
+    env = {e["name"]: e.get("value") for e in c["env"]}
+    t.assertEqual(env["SEGREDOS_DIR"], "/segredos")
+
 VALIDO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "valido.yaml")
 SEGREDO_SP = "s3gr3d0-teste"
 KUBECONFIG_FALSO = "KUBECONFIG-FALSO"
@@ -22,9 +33,12 @@ class TestImportarScript(unittest.TestCase):
         escreve_env(env_file, ENV_BASE)
         tmpdir = os.path.join(tmp, "t")
         os.makedirs(tmpdir)
+        segredos = os.path.join(tmp, "segredos")   # o emptyDir em memória do Job
+        os.makedirs(segredos)
         env = {
             "PATH": f"{STUBS}:{os.environ['PATH']}", "HOME": tmp, "TMPDIR": tmpdir,
             "ARO_HCP_ENV": env_file, "STUB_LOG": os.path.join(tmp, "az.log"), "STUB_DIR": tmp,
+            "SEGREDOS_DIR": segredos,
             "AZURE_TENANT_ID": "t-hub", "PLATAFORMA_TENANT_ID": "t-hub",
             "AZURE_SUBSCRIPTION_ID": "sub-1", "AZURE_CLIENT_ID": "client-id-stub",
             "AZURE_CLIENT_SECRET": SEGREDO_SP,
@@ -39,7 +53,8 @@ class TestImportarScript(unittest.TestCase):
         if os.path.exists(caminho):
             with open(caminho) as f:
                 log = f.read()
-        return r, log, tmpdir
+        self.assertEqual(os.listdir(tmpdir), [], "nada pode ir para o TMPDIR do container")
+        return r, log, segredos
 
     def test_importa(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -47,6 +62,8 @@ class TestImportarScript(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("oc get managedcluster teste", log)
             self.assertIn("request-credential", log)
+            rc = next(l for l in log.splitlines() if "request-credential" in l)
+            self.assertIn("--file " + tmpdir + os.sep, rc)   # kubeconfig no emptyDir em memória
             create = next(l for l in log.splitlines() if "create secret generic" in l)
             self.assertIn("create secret generic auto-import-secret -n teste", create)
             self.assertIn("--from-file=kubeconfig=", create)
@@ -177,6 +194,10 @@ class TestImportarRender(unittest.TestCase):
             self.assertIs(sc["allowPrivilegeEscalation"], False)
             self.assertEqual(sc["capabilities"]["drop"], ["ALL"])
             self.assertIs(sc["runAsNonRoot"], True)
+
+    def test_job_segredos_em_memoria(self):
+        [job] = self._job()
+        verifica_segredos_em_memoria(self, job, "importar")
 
     def test_job_existe_sem_entra_id(self):
         self.assertEqual(len(self._job("entraId.enabled=false")), 1)

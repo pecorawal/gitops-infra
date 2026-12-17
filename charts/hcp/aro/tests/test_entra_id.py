@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from helpers import render, render_falha
+from test_importar import verifica_segredos_em_memoria
 from test_scripts import ENV_BASE, FILES, STUBS, escreve_env
 
 VALIDO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "valido.yaml")
@@ -24,9 +25,11 @@ class TestEntraIdScript(unittest.TestCase):
         escreve_env(env_file, ENV_BASE)
         tmpdir = os.path.join(tmp, "t")
         os.makedirs(tmpdir)
+        os.makedirs(os.path.join(tmp, "segredos"))   # o emptyDir em memória do Job
         env = {
             "PATH": f"{STUBS}:{os.environ['PATH']}", "HOME": tmp, "TMPDIR": tmpdir,
             "ARO_HCP_ENV": env_file, "STUB_LOG": os.path.join(tmp, "az.log"), "STUB_DIR": tmp,
+            "SEGREDOS_DIR": os.path.join(tmp, "segredos"),
             "AZURE_TENANT_ID": "t-hub", "PLATAFORMA_TENANT_ID": "t-hub",
             "AZURE_SUBSCRIPTION_ID": "sub-1", "AZURE_CLIENT_ID": "client-id-stub",
             "AZURE_CLIENT_SECRET": SEGREDO_SP,
@@ -46,6 +49,7 @@ class TestEntraIdScript(unittest.TestCase):
         if os.path.exists(caminho):
             with open(caminho) as f:
                 log = f.read()
+        self.assertEqual(os.listdir(tmpdir), [], "nada pode ir para o TMPDIR do container")
         return r, log
 
     def _sem_segredo(self, r, log):
@@ -87,7 +91,7 @@ class TestEntraIdScript(unittest.TestCase):
             self.assertIn("oc create clusterrolebinding aro-admin-0 --clusterrole=cluster-admin --user=ana@example.com", log)
             self.assertIn("oc create clusterrolebinding aro-admin-1 --clusterrole=cluster-admin --user=bia@example.com", log)
             self._sem_segredo(r, log)
-            self.assertEqual(os.listdir(os.path.join(tmp, "t")), [], "kubeconfig/segredo temporário não apagado")
+            self.assertEqual(os.listdir(os.path.join(tmp, "segredos")), [], "kubeconfig/segredo temporário não apagado")
 
     def test_app_existente_idempotente(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -100,7 +104,7 @@ class TestEntraIdScript(unittest.TestCase):
             self.assertIn("oc apply --server-side --force-conflicts -f -", log)
             self.assertEqual(self._recebido_pelo_oc(tmp), SEGREDO_APP)
             self._sem_segredo(r, log)
-            self.assertEqual(os.listdir(os.path.join(tmp, "t")), [])
+            self.assertEqual(os.listdir(os.path.join(tmp, "segredos")), [])
 
     def test_app_existente_ganha_uri_que_falta(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -172,7 +176,7 @@ class TestEntraIdScript(unittest.TestCase):
             with open(os.path.join(tmp, "oc-globais")) as f:
                 globais = f.read().splitlines()
             self.assertTrue(globais)
-            base = os.path.join(tmp, "t") + os.sep
+            base = os.path.join(tmp, "segredos") + os.sep
             for g in globais:
                 kc, ctx = g.split(" ")
                 self.assertTrue(kc.startswith("--kubeconfig=" + base), g)
@@ -189,7 +193,7 @@ class TestEntraIdScript(unittest.TestCase):
             self.assertIn("https://api.teste.example.com:443", r.stderr)
             self.assertNotIn("oc apply", log)
             self.assertNotIn("oc create", log)
-            self.assertEqual(os.listdir(os.path.join(tmp, "t")), [])
+            self.assertEqual(os.listdir(os.path.join(tmp, "segredos")), [])
 
     def test_servidor_igual_com_barra_final(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -228,7 +232,7 @@ class TestEntraIdScript(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("authentication.config", r.stderr)
             self.assertNotIn("oc create secret", log)
-            self.assertEqual(os.listdir(os.path.join(tmp, "t")), [])
+            self.assertEqual(os.listdir(os.path.join(tmp, "segredos")), [])
 
     def test_tenant_diferente_recusado(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -246,7 +250,7 @@ class TestEntraIdScript(unittest.TestCase):
             self.assertIn(f"não consegui aplicar o Secret openshift-config/{NOME_SECRET}", r.stderr)
             self._sem_segredo(r, log)
             self.assertNotIn("patch:", r.stdout + r.stderr)
-            self.assertEqual(os.listdir(os.path.join(tmp, "t")), [])
+            self.assertEqual(os.listdir(os.path.join(tmp, "segredos")), [])
 
     def test_sem_admins(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -292,6 +296,10 @@ class TestEntraIdRender(unittest.TestCase):
             self.assertIs(sc["runAsNonRoot"], True)
             self.assertEqual(sc["seccompProfile"]["type"], "RuntimeDefault")
             self.assertNotIn("runAsUser", sc)
+
+    def test_job_segredos_em_memoria(self):
+        [job] = self._job()
+        verifica_segredos_em_memoria(self, job, "entra-id")
 
     def test_varios_admins(self):
         [job] = self._job("entraId.admins={a@x.com,b.c@y.org}", "entraId.secretValidity=2y")

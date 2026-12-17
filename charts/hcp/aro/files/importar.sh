@@ -36,7 +36,8 @@ fi
 source "$AQUI/login-az.sh"   # login do SP e conferência do tenant (exit 2 se outro tenant)
 
 umask 077
-TMPD=$(mktemp -d)
+# SEGREDOS_DIR: emptyDir em memória do Job; nada de kubeconfig/segredo no disco do nó se o pod morrer
+TMPD=$(mktemp -d "${SEGREDOS_DIR:-${TMPDIR:-/tmp}}/aro-hcp.XXXXXXXX")
 trap 'rm -rf "$TMPD"' EXIT
 KCFG="$TMPD/kubeconfig"
 

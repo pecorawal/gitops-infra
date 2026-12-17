@@ -45,6 +45,7 @@ spec:
             - { name: PLATAFORMA_TENANT_ID, value: {{ .Values.azure.platformTenantId | quote }} }
             - { name: PLATAFORMA_KEYVAULT, value: {{ .Values.azure.platformKeyVault | quote }} }
             - { name: ARO_HCP_ENV, value: /scripts/aro-hcp.env }
+            - { name: SEGREDOS_DIR, value: /segredos }
             - { name: ENTRA_ADMINS, value: {{ join " " .Values.entraId.admins | quote }} }
             - { name: ENTRA_SECRET_VALIDITY_YEARS, value: {{ trimSuffix "y" (toString .Values.entraId.secretValidity) | quote }} }
             - { name: ENTRA_CALLBACK_PORT, value: {{ toString .Values.entraId.callbackPort | quote }} }
@@ -52,10 +53,13 @@ spec:
             - { name: scripts, mountPath: /scripts, readOnly: true }
             - { name: ferramentas, mountPath: /ferramentas }
             - { name: az, mountPath: /tmp/az }
+            - { name: segredos, mountPath: /segredos }
       volumes:
         - name: scripts
           configMap:
             name: aro-hcp-{{ .Values.clusterName }}
         - { name: ferramentas, emptyDir: {} }
         - { name: az, emptyDir: {} }
+        # kubeconfig e client secret temporários: em memória, somem com o pod
+        - { name: segredos, emptyDir: { medium: Memory } }
 {{- end }}
