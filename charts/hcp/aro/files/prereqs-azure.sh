@@ -330,9 +330,11 @@ papeis() {
 
 saida() {
   titulo "Saída: $SAIDA_ENV"
-  local s kv_ver=""
-  [[ "$KMS_ENABLED" == "true" ]] && kv_ver=$(az keyvault key show --vault-name "$KEYVAULT_NAME" -n "$KMS_KEY_NAME" \
-      --query key.kid -o tsv 2>/dev/null | awk -F/ '{print $NF}' || true)
+  local s kv_ver="" kid=""
+  # versão = último segmento do kid (sem awk: a imagem do Job não o tem)
+  [[ "$KMS_ENABLED" == "true" ]] && kid=$(az keyvault key show --vault-name "$KEYVAULT_NAME" -n "$KMS_KEY_NAME" \
+      --query key.kid -o tsv 2>/dev/null || true)
+  kv_ver=${kid##*/}
   {
     echo "# Gerado por devops/aro-hcp/prereqs-azure.sh em $(date -Iseconds). Não versionar."
     echo "SUBSCRIPTION_ID=\"${SUBSCRIPTION_ID:-$(az account show --query id -o tsv)}\""

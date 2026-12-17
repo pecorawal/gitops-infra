@@ -96,3 +96,20 @@ class TestScripts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestImagemDoJob(unittest.TestCase):
+    # mcr.microsoft.com/azure-cli (Azure Linux 3) não traz awk: os scripts rodam nela.
+    AUSENTES_NA_IMAGEM = ("awk", "gawk")
+
+    def test_scripts_nao_usam_comandos_ausentes_na_imagem(self):
+        import re
+        for nome in sorted(os.listdir(FILES)):
+            if not nome.endswith(".sh"):
+                continue
+            with open(os.path.join(FILES, nome)) as f:
+                for n, linha in enumerate(f, 1):
+                    codigo = linha.split("#", 1)[0] if linha.lstrip().startswith("#") else linha
+                    for cmd in self.AUSENTES_NA_IMAGEM:
+                        self.assertIsNone(re.search(r"(^|[|;&(\s])%s\s" % cmd, codigo),
+                                          "%s:%d usa %s, ausente na imagem do Job" % (nome, n, cmd))
