@@ -45,6 +45,11 @@ spec:
           # ../../../ leva de charts/hcp/aro até a raiz do repositório.
           valueFiles:
             - '../../../{{path}}/values.yaml'
+          # O chart recusa o render se clusterName não for o nome do diretório (cópia de outro
+          # cluster sem editar o values: duas Applications no mesmo namespace e ManagedCluster).
+          parameters:
+            - name: expectedClusterName
+              value: '{{path.basename}}'
       destination:
         server: 'https://kubernetes.default.svc'
         namespace: openshift-gitops

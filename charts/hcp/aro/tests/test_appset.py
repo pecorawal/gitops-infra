@@ -39,6 +39,10 @@ class TestAppSet(unittest.TestCase):
         auto = carrega()["spec"]["template"]["spec"]["syncPolicy"]["automated"]
         self.assertNotEqual(auto.get("prune"), True)
 
+    def test_passa_o_nome_do_diretorio_ao_chart(self):
+        helm = carrega()["spec"]["template"]["spec"]["source"]["helm"]
+        self.assertIn({"name": "expectedClusterName", "value": "{{path.basename}}"}, helm["parameters"])
+
     def test_sync_so_do_que_esta_fora_de_sincronia(self):
         # sem ApplyOutOfSyncOnly, todo sync faria Replace dos Jobs (spec imutável): falha e loop
         opts = carrega()["spec"]["template"]["spec"]["syncPolicy"]["syncOptions"]

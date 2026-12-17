@@ -66,6 +66,16 @@ class TestRender(unittest.TestCase):
         err = render_falha(VALIDO, "azure.credentials=")
         self.assertIn("azure.credentials", err)
 
+    def test_falha_diretorio_diferente_do_clustername(self):
+        # cp -r clusters-aro-hcp/a clusters-aro-hcp/b sem editar clusterName: duas Applications no mesmo cluster
+        err = render_falha(VALIDO, "expectedClusterName=outro")
+        self.assertIn("outro", err)
+        self.assertIn("teste-aro", err)
+        self.assertIn("expectedClusterName", err)
+
+    def test_diretorio_igual_ao_clustername_passa(self):
+        render(VALIDO, "expectedClusterName=teste-aro")
+
     def test_falha_sem_clustername(self):
         err = render_falha(VALIDO, "clusterName=")
         self.assertIn("clusterName", err)

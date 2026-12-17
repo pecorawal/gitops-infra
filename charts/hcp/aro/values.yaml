@@ -8,6 +8,8 @@
 
 # ---- IDENTIDADE -------------------------------------------------------------
 clusterName: ""            # == nome do diretorio em clusters-aro-hcp/
+expectedClusterName: ""    # NAO preencha: o ApplicationSet passa o nome do diretorio e o render
+                           # falha se for diferente de clusterName
 environment: dev           # rotulo livre (dev, des, hml, prd...)
 
 # ---- AZURE / PLATAFORMA -----------------------------------------------------

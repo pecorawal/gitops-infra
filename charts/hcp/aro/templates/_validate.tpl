@@ -34,6 +34,10 @@
 {{- if $pend -}}
 {{- fail (printf "\n\nCluster %q: valor(es) ainda por preencher no values.yaml:\n  - %s\n" .Values.clusterName (join "\n  - " (sortAlpha (mustUniq $pend)))) -}}
 {{- end -}}
+{{- /* expectedClusterName vem do ApplicationSet (nome do diretório em clusters-aro-hcp/). */ -}}
+{{- if and .Values.expectedClusterName (ne (toString .Values.expectedClusterName) (toString .Values.clusterName)) -}}
+{{- fail (printf "clusterName %q diferente do diretorio clusters-aro-hcp/%s (expectedClusterName): use clusterName: %s ou renomeie o diretorio." (toString .Values.clusterName) (toString .Values.expectedClusterName) (toString .Values.expectedClusterName)) -}}
+{{- end -}}
 {{- if not .Values.aroHcp.kms.enabled -}}
 {{- fail "aroHcp.kms.enabled=false nao e aceito: o KMS e sempre obrigatorio no ARO HCP." -}}
 {{- end -}}
