@@ -19,7 +19,7 @@ umask 077
 
 PROD="${1:?indique el kubeconfig (archivo) o el contexto oc del cluster prod}"
 if [[ -f "$PROD" ]]; then OC_PROD=(oc --kubeconfig "$PROD"); else OC_PROD=(oc --context "$PROD"); fi
-QUAY_HOST="${QUAY_HOST:-registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io}"
+QUAY_HOST="${QUAY_HOST:-registry-quay-quay-enterprise.apps.aro.cluster.gh6q4.canadacentral.aroapp-hcp.io}"
 ORG=puc-lab; REPOS=(pagamentos-api checkout-frontend)
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"; CREDS="$RAIZ/creds/quay-admin.txt"
 API="https://$QUAY_HOST/api/v1"

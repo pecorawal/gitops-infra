@@ -24,7 +24,7 @@ spec:
     - name: GIT_REVISION
       default: lab
     - name: IMAGE_REPO
-      default: registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io/puc-lab
+      default: registry-quay-quay-enterprise.apps.aro.cluster.gh6q4.canadacentral.aroapp-hcp.io/puc-lab
     - name: GITOPS_REPO_URL
       default: https://github.com/pecorawal/gitops-infra.git
     - name: GITOPS_REVISION
@@ -33,7 +33,7 @@ spec:
       description: '"true" para ejecutar roxctl image check (requiere el Secret acs-api-token)'
       default: "false"
     - name: ACS_CENTRAL_ENDPOINT
-      default: central-stackrox.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io:443
+      default: central-stackrox.apps.aro.cluster.gh6q4.canadacentral.aroapp-hcp.io:443
   workspaces:
     - name: source
     - name: git-credenciales

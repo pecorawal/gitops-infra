@@ -2,7 +2,7 @@
 entorno: dev
 replicaCount: 1
 image:
-  repository: registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io/puc-lab/checkout-frontend
+  repository: registry-quay-quay-enterprise.apps.aro.cluster.gh6q4.canadacentral.aroapp-hcp.io/puc-lab/checkout-frontend
   # >>> Actualizado AUTOMÁTICAMENTE por el pipeline ci-nodejs-gitops (tarea actualizar-gitops) <<<
   tag: "aa3eebe"
 imagePullSecrets:

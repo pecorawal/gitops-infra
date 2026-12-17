@@ -2,7 +2,7 @@
 entorno: prod
 replicaCount: 2
 image:
-  repository: registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io/puc-lab/pagamentos-api
+  repository: registry-quay-quay-enterprise.apps.aro.cluster.gh6q4.canadacentral.aroapp-hcp.io/puc-lab/pagamentos-api
   # >>> Actualizado SOLO por Pull Request de promoción (pipeline promocion-prod) <<<
   tag: "sin-promocion"
 imagePullSecrets:

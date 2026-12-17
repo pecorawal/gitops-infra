@@ -12,7 +12,7 @@
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
-QUAY_HOST="${QUAY_HOST:-registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io}"
+QUAY_HOST="${QUAY_HOST:-registry-quay-quay-enterprise.apps.aro.cluster.gh6q4.canadacentral.aroapp-hcp.io}"
 GITHUB_OWNER="${GITHUB_OWNER:-pecorawal}"
 REPOS_APP=(pagamentos-api-app-gitops checkout-frontend-app-gitops)
 

@@ -68,7 +68,7 @@ git commit -am "feat: mensaje para PUC" && git push origin lab
 
 Acompanhar o pipeline (escolha uma opção):
 
-- **Console (recomendado para a plateia):** [console do hub](https://console-openshift-console.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io) →
+- **Console (recomendado para a plateia):** [console do hub](https://console-openshift-console.apps.aro.cluster.gh6q4.canadacentral.aroapp-hcp.io) →
   **Pipelines → Pipelines**, projeto `puc-lab-cicd` → aba **PipelineRuns** → abrir o run novo
   `pagamentos-api-ci-…`. Aparece o grafo das tasks; clique em cada task para ver o log ao vivo.
 - **Terminal:** `tkn pipelinerun logs -f --last -n puc-lab-cicd`

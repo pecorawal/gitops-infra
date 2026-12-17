@@ -53,7 +53,7 @@ Verificar: `oc get subscriptions.operators.coreos.com -n openshift-operators` y 
 
 ### 0.1 Quay: organización y robots
 
-En la consola de Quay del hub (`https://registry-quay-quay-enterprise.apps.aro.cluster.p5ls7.canadacentral.aroapp-hcp.io`):
+En la consola de Quay del hub (`https://registry-quay-quay-enterprise.apps.aro.cluster.gh6q4.canadacentral.aroapp-hcp.io`):
 
 1. Crear la organización **`puc-lab`**.
 2. Crear los repositorios **`pagamentos-api`** y **`checkout-frontend`** (privados).
