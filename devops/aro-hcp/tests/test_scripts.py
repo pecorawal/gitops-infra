@@ -1,4 +1,4 @@
-"""Testes dos scripts do chart (files/*.sh): links no notebook e execução fora do Git."""
+"""Testes dos scripts de devops/aro-hcp: arquivos de verdade e execução fora do Git."""
 import os
 import shutil
 import subprocess
@@ -6,9 +6,8 @@ import tempfile
 import unittest
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-CHART = os.path.dirname(AQUI)
-RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(CHART)))
-FILES = os.path.join(CHART, "files")
+SCRIPTS_DIR = os.path.dirname(AQUI)
+RAIZ = os.path.dirname(os.path.dirname(SCRIPTS_DIR))
 STUBS = os.path.join(AQUI, "stubs")
 SCRIPTS = ["lib-az.sh", "prereqs-azure.sh", "criar-cluster.sh"]
 
@@ -26,6 +25,16 @@ OPERADORES_CP = ["CLUSTER_API_AZURE", "CONTROL_PLANE", "CLOUD_CONTROLLER_MANAGER
 OPERADORES_DP = ["DISK_CSI_DRIVER", "FILE_CSI_DRIVER", "IMAGE_REGISTRY"]
 
 
+def copia_scripts(tmp):
+    """Copia os *.sh de devops/aro-hcp para tmp/files (fora do Git) e devolve o caminho."""
+    copia = os.path.join(tmp, "files")
+    os.makedirs(copia)
+    for nome in os.listdir(SCRIPTS_DIR):
+        if nome.endswith(".sh"):
+            shutil.copy2(os.path.join(SCRIPTS_DIR, nome), copia)
+    return copia
+
+
 def escreve_env(caminho, valores):
     with open(caminho, "w") as f:
         for k, v in valores.items():
@@ -33,15 +42,14 @@ def escreve_env(caminho, valores):
 
 
 class TestScripts(unittest.TestCase):
-    def test_symlinks_resolvem(self):
+    def test_scripts_sao_arquivos(self):
         for s in SCRIPTS:
-            link = os.path.join(RAIZ, "devops", "aro-hcp", s)
-            self.assertEqual(os.path.realpath(link), os.path.join(FILES, s), s)
-            subprocess.run(["bash", "-n", link], check=True)
+            caminho = os.path.join(SCRIPTS_DIR, s)
+            self.assertTrue(os.path.isfile(caminho) and not os.path.islink(caminho), s)
+            subprocess.run(["bash", "-n", caminho], check=True)
 
     def _roda(self, tmp, env_valores, args=("status",), venv_com_stub=False):
-        copia = os.path.join(tmp, "files")
-        shutil.copytree(FILES, copia)
+        copia = copia_scripts(tmp)
         env_file = os.path.join(tmp, "aro-hcp.env")
         escreve_env(env_file, env_valores)
         saida = os.path.join(tmp, "saida")
@@ -52,8 +60,7 @@ class TestScripts(unittest.TestCase):
         ids.update({f"CP_{o}_MI_ID": "/m" for o in OPERADORES_CP})
         ids.update({f"DP_{o}_MI_ID": "/m" for o in OPERADORES_DP})
         escreve_env(os.path.join(saida, "teste.env"), ids)
-        # Por padrão o az só existe no PATH (como na imagem do Job); com venv_com_stub o stub
-        # fica só em $AZ_VENV/bin (como no notebook).
+        # Por padrão o az só existe no PATH; com venv_com_stub o stub fica só em $AZ_VENV/bin.
         venv = os.path.join(tmp, "venv")
         os.makedirs(os.path.join(venv, "bin"))
         path = os.environ["PATH"]
@@ -94,25 +101,6 @@ class TestScripts(unittest.TestCase):
             self.assertIn("ainda tem PLACEHOLDER em: LOCATION", r.stderr)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-class TestImagemDoJob(unittest.TestCase):
-    # mcr.microsoft.com/azure-cli (Azure Linux 3) não traz awk: os scripts rodam nela.
-    AUSENTES_NA_IMAGEM = ("awk", "gawk")
-
-    def test_scripts_nao_usam_comandos_ausentes_na_imagem(self):
-        import re
-        for nome in sorted(os.listdir(FILES)):
-            if not nome.endswith(".sh"):
-                continue
-            with open(os.path.join(FILES, nome)) as f:
-                for n, linha in enumerate(f, 1):
-                    codigo = linha.split("#", 1)[0] if linha.lstrip().startswith("#") else linha
-                    for cmd in self.AUSENTES_NA_IMAGEM:
-                        self.assertIsNone(re.search(r"(^|[|;&(\s])%s\s" % cmd, codigo),
-                                          "%s:%d usa %s, ausente na imagem do Job" % (nome, n, cmd))
 
 
 class TestKeyManagementMode(unittest.TestCase):
@@ -121,7 +109,7 @@ class TestKeyManagementMode(unittest.TestCase):
         env = dict(os.environ, PATH=STUBS + ":" + os.environ["PATH"], STUB_KMM=kmm, AZ_BIN="az")
         # set -euo pipefail como em criar-cluster.sh
         r = subprocess.run(["bash", "-c", 'set -euo pipefail; source "$1"; flags_key_management_mode', "_",
-                            os.path.join(FILES, "lib-az.sh")],
+                            os.path.join(SCRIPTS_DIR, "lib-az.sh")],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.split()
@@ -133,5 +121,9 @@ class TestKeyManagementMode(unittest.TestCase):
         self.assertEqual(self._flags("0"), [])
 
     def test_criar_cluster_usa_as_flags(self):
-        with open(os.path.join(FILES, "criar-cluster.sh")) as f:
+        with open(os.path.join(SCRIPTS_DIR, "criar-cluster.sh")) as f:
             self.assertIn("flags_key_management_mode", f.read())
+
+
+if __name__ == "__main__":
+    unittest.main()
