@@ -35,12 +35,12 @@ externalSecretsConfig:
 # (bootstrap/0-hub/scripts/keyvault-plataforma.sh) e preencher vaultUrl e tenantId.
 clusterSecretStore:
   azureKv:
-    enabled: false
+    enabled: true
     name: azure-kv-plataforma
-    vaultUrl: "<KEYVAULT_URL>"     # ex.: https://kv-plataforma.vault.azure.net
-    tenantId: "<TENANT_ID>"        # tenant do cofre
+    vaultUrl: "https://kv-plataforma-gh6q4.vault.azure.net"   # rg-plataforma, canadacentral
+    tenantId: "64dc69e4-d083-49fc-9569-ebece1dd1408"          # tenant do cofre
     # Secret com o SP do ESO (só leitura no cofre). Não vai para o Git: crie uma vez,
-    # com o appId/secret impressos por keyvault-plataforma.sh ou do seu SP:
+    # com o appId do SP do ESO (eso-kv-plataforma) e um secret gerado na hora:
     #   oc create secret generic azure-kv-eso -n external-secrets \
     #     --from-literal=clientId=<APP_ID> --from-literal=clientSecret=<SECRET>
     authSecretRef:

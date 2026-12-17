@@ -65,9 +65,17 @@ class TestCredenciais(unittest.TestCase):
         self.assertEqual(az["authSecretRef"]["clientSecret"]["key"], "clientSecret")
         self.assertTrue(az["authSecretRef"]["clientSecret"]["namespace"])
 
-    def test_clustersecretstore_desligado_por_padrao(self):
-        docs = helm_eso()
+    def test_clustersecretstore_desligado_nao_renderiza(self):
+        docs = helm_eso("clusterSecretStore.azureKv.enabled=false")
         self.assertEqual([d for d in docs if d["kind"] == "ClusterSecretStore"], [])
+
+    def test_values_do_eso_sem_placeholder(self):
+        # ligado no values real: vaultUrl e tenantId já preenchidos, nada entre <...>
+        docs = helm_eso()
+        css = [d for d in docs if d["kind"] == "ClusterSecretStore"]
+        self.assertEqual(len(css), 1)
+        az = css[0]["spec"]["provider"]["azurekv"]
+        self.assertNotIn("<", az["vaultUrl"] + az["tenantId"])
 
     def test_catalogo_liga_eso(self):
         r = subprocess.run(["helm", "template", "plataforma-raiz",
