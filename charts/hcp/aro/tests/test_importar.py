@@ -150,7 +150,7 @@ class TestImportarRender(unittest.TestCase):
         [job] = self._job()
         ann = job["metadata"]["annotations"]
         self.assertEqual(ann["argocd.argoproj.io/sync-wave"], "30")
-        self.assertEqual(ann["argocd.argoproj.io/sync-options"], "Replace=true")
+        self.assertEqual(ann["argocd.argoproj.io/sync-options"], "Force=true,Replace=true")
         self.assertEqual(job["spec"]["backoffLimit"], 1)
         self.assertEqual(job["spec"]["activeDeadlineSeconds"], 7200)
         pod = job["spec"]["template"]["spec"]

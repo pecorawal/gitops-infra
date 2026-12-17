@@ -121,19 +121,32 @@ segredo. Pronto quando o `ManagedCluster` estiver `Available`.
 
 ## Rodar de novo
 
-Os Jobs usam `Replace=true` e **não têm TTL**. Consequências:
+A Application aplica só o que está fora de sincronia (`ApplyOutOfSyncOnly=true` no
+ApplicationSet) e os Jobs têm `Force=true,Replace=true` e **não têm TTL**. Consequências:
 
-- Um Job concluído, com o spec igual, **não roda de novo** em um novo sync.
+- Um Job concluído, com o spec igual, fica `Synced` e **não roda de novo** em um novo sync.
+- Quando o spec renderizado de um Job muda (ex.: `entraId.admins`, imagem, `job.*`), o Argo CD
+  **apaga e recria** só esse Job, que roda de novo (o spec de um Job é imutável: sem `Force`, o
+  `replace` falharia com `field is immutable`).
 - Mudar só o ConfigMap/values de um jeito que **não altera o spec do Job** não o reexecuta.
 - Um Job que falhou **bloqueia as waves seguintes**.
 
-Para rodar uma etapa de novo, apague o Job e o Argo CD o recria:
+Para rodar uma etapa de novo sem mudar nada, apague o Job e o Argo CD o recria:
 
 ```bash
 oc delete job aro-hcp-<cluster>-<etapa> -n <cluster>     # etapa: criar | entra-id | importar
 ```
 
 Todos os scripts são idempotentes: o que já existe é reaproveitado, sem recriar cluster nem app.
+
+Conferência no hub (uma vez, num cluster de teste): dois syncs seguidos sem mudança terminam
+`Synced`/`Healthy` sem recriar Job (o `creationTimestamp` não muda); depois de mudar
+`entraId.admins` e dar push, o sync recria só o Job `entra-id`.
+
+```bash
+argocd app sync aro-hcp-<cluster> && argocd app sync aro-hcp-<cluster>
+oc get job -n <cluster> -o custom-columns=NOME:.metadata.name,CRIADO:.metadata.creationTimestamp
+```
 
 ## Limites conhecidos
 

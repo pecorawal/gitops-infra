@@ -53,3 +53,6 @@ spec:
           selfHeal: true
         syncOptions:
           - CreateNamespace=false
+          # Só aplica o que está fora de sincronia: os Jobs têm Force=true,Replace=true (spec
+          # imutável) e seriam apagados e recriados a cada sync se tudo fosse reaplicado.
+          - ApplyOutOfSyncOnly=true

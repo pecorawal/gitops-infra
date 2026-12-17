@@ -39,6 +39,11 @@ class TestAppSet(unittest.TestCase):
         auto = carrega()["spec"]["template"]["spec"]["syncPolicy"]["automated"]
         self.assertNotEqual(auto.get("prune"), True)
 
+    def test_sync_so_do_que_esta_fora_de_sincronia(self):
+        # sem ApplyOutOfSyncOnly, todo sync faria Replace dos Jobs (spec imutável): falha e loop
+        opts = carrega()["spec"]["template"]["spec"]["syncPolicy"]["syncOptions"]
+        self.assertIn("ApplyOutOfSyncOnly=true", opts)
+
     def test_value_files_resolve_para_o_values_do_cluster(self):
         src = carrega()["spec"]["template"]["spec"]["source"]
         vf = src["helm"]["valueFiles"][0].replace("{{path}}", "clusters-aro-hcp/x")
@@ -59,6 +64,16 @@ class TestModelo(unittest.TestCase):
 
 
 class TestReadme(unittest.TestCase):
+    def _readme(self):
+        with open(os.path.join(RAIZ, "charts", "hcp", "aro", "README.md")) as f:
+            return f.read()
+
+    def test_rodar_de_novo_descreve_force_replace_e_verificacao(self):
+        txt = self._readme()
+        sec = txt[txt.index("## Rodar de novo"):txt.index("## Limites conhecidos")]
+        for trecho in ("ApplyOutOfSyncOnly=true", "Force=true,Replace=true", "argocd app sync aro-hcp-<cluster>"):
+            self.assertIn(trecho, sec)
+
     def test_remocao_tira_a_application_antes_de_destruir(self):
         with open(os.path.join(RAIZ, "charts", "hcp", "aro", "README.md")) as f:
             txt = f.read()
