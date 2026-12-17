@@ -94,6 +94,11 @@ class TestScripts(unittest.TestCase):
             r = self._roda(tmp, ENV_BASE, venv_com_stub=True)
             self.assertIn("sem login no Azure", r.stderr)
 
+    def test_criar_cluster_tem_etapa_entra(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self._roda(tmp, ENV_BASE, args=("entra", "--dry-run"))
+            self.assertNotIn("etapa desconhecida", r.stderr)
+
     def test_placeholder_recusado(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = self._roda(tmp, {**ENV_BASE, "LOCATION": "PLACEHOLDER"})

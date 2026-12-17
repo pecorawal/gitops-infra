@@ -15,6 +15,7 @@
 #   STUB_KV_SET_FALHA=1  faz `keyvault secret set` falhar
 #   STUB_EXTERNAL_AUTH   existe | falta (padrão falta)
 #   STUB_DIR             diretório de estado do stub (segredo recuperado)
+#   STUB_TENANT          tenantId de `az account show` (padrão t-hub)
 #   STUB_KMM=1           `aro hcp cluster create --help` lista --key-management-mode (az >= 2.94.1)
 [[ -z "${STUB_LOG:-}" ]] || printf 'az %s\n' "$*" >> "$STUB_LOG"
 CONSOLE_STUB="https://console-openshift-console.apps.teste.example.com"
@@ -35,6 +36,7 @@ case "$1" in
     case "$*" in
       *user.type*) echo "${STUB_USER_TYPE:-servicePrincipal}"; exit 0 ;;
       *user.name*) echo "client-id-stub"; exit 0 ;;
+      *tenantId*) echo "${STUB_TENANT:-t-hub}"; exit 0 ;;
     esac
     if [[ "${STUB_ACCOUNT_FAIL:-0}" == 1 ]]; then echo "Please run 'az login'" >&2; exit 1; fi
     echo "stub-subscription"; exit 0 ;;
@@ -52,7 +54,8 @@ case "$1" in
         recover) [[ "${STUB_KV_RECOVER_FALHA:-0}" == 1 ]] && { echo "Forbidden" >&2; exit 1; }
               [[ -z "${STUB_DIR:-}" ]] || touch "$STUB_DIR/kv-recuperado"; exit 0 ;;
         set)  [[ "${STUB_KV_SET_FALHA:-0}" == 1 ]] && { echo "Forbidden" >&2; exit 1; }
-              f=$(opt --file "$@"); [[ -r "$f" ]] || { echo "sem --file" >&2; exit 1; }; exit 0 ;;
+              f=$(opt --file "$@"); [[ -r "$f" ]] || { echo "sem --file" >&2; exit 1; }
+              [[ -z "${STUB_DIR:-}" ]] || cat "$f" > "$STUB_DIR/kv-set-conteudo"; exit 0 ;;
         download) f=$(opt --file "$@"); [[ -e "$f" ]] && { echo "file exists" >&2; exit 1; }
               printf '%s' "${STUB_APP_SECRET:-}" > "$f"; exit 0 ;;
       esac
@@ -66,6 +69,7 @@ case "$1" in
     exit 0 ;;
   ad)
     case "$2 $3" in
+      "signed-in-user show") echo "eu@example.com" ;;
       "sp show") [[ "${STUB_SP_FALTA:-0}" == 1 ]] && exit 1; echo "oid-stub" ;;
       "app list") [[ "${STUB_APP_EXISTE:-0}" == 1 ]] && echo "app-id-stub" ;;
       "app create") echo "app-id-stub" ;;

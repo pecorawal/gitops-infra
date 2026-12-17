@@ -11,6 +11,7 @@
 #    ./devops/aro-hcp/criar-cluster.sh status     estado, versão, URLs da API e do console
 #    ./devops/aro-hcp/criar-cluster.sh logs       falhas do activity log (RG do cliente e gerenciado), últimas LOGS_HORAS (3)
 #    ./devops/aro-hcp/criar-cluster.sh tudo       cluster + nodepool + acesso + status (padrão)
+#    ./devops/aro-hcp/criar-cluster.sh entra      login pelo Entra ID: app, external-auth, console (entra-id.sh)
 #    várias etapas em sequência: ./devops/aro-hcp/criar-cluster.sh status logs
 #
 #  --dry-run (em qualquer posição): só lê do Azure e mostra o que criaria.
@@ -43,8 +44,8 @@ set -- "${ARGS[@]:-}"
 ETAPAS=("$@"); [[ -n "${ETAPAS[0]:-}" ]] || ETAPAS=(tudo)   # uma ou mais, em sequência
 ETAPA="${ETAPAS[*]}"
 for e in "${ETAPAS[@]}"; do
-  [[ " cluster nodepool acesso status logs tudo " == *" $e "* ]] \
-    || { sed -n '2,21p' "$0"; printf '  \033[31m✘\033[0m etapa desconhecida: %s\n' "$e" >&2; exit 1; }
+  [[ " cluster nodepool acesso status logs tudo entra " == *" $e "* ]] \
+    || { sed -n '2,23p' "$0"; printf '  \033[31m✘\033[0m etapa desconhecida: %s\n' "$e" >&2; exit 1; }
 done
 
 # shellcheck source=lib-az.sh
@@ -280,6 +281,18 @@ acesso() {
   fi
 }
 
+# Etapas que rodam um script ao lado deste, com o mesmo .env
+ao_lado() {
+  local script=$1 nome=$2
+  titulo "$nome"
+  if [[ "$(estado_cluster || true)" != "Succeeded" ]]; then
+    (( DRY )) && { echo "  [dry-run] $script (o cluster ainda não está Succeeded)"; return; }
+    morre "cluster não está Succeeded: rode antes a etapa 'cluster'"
+  fi
+  (( DRY )) && { echo "  [dry-run] ARO_HCP_ENV=$ENV_FILE $script"; return; }
+  ARO_HCP_ENV="$ENV_FILE" bash "$(dirname "$ARO_HCP_LIB")/$script"
+}
+
 status() {
   titulo "Status"
   local json
@@ -314,6 +327,7 @@ for e in "${ETAPAS[@]}"; do
     status)   status ;;
     logs)     logs ;;
     tudo)     cluster; nodepool; acesso; status ;;
+    entra)    ao_lado entra-id.sh "Login pelo Entra ID" ;;
   esac
 done
 titulo "Fim ($ETAPA)"
