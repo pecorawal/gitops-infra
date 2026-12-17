@@ -9,6 +9,8 @@
 #     create secret generic ... --from-file=kubeconfig=<f> -> yaml (com o conteúdo de <f>) no stdout;
 #       o conteúdo vai para $STUB_DIR/oc-from-file-kubeconfig
 #     apply -f - -> lê o stdin; STUB_OC_APPLY_FALHA=1 faz falhar
+#   STUB_OC_APPLY_FALHA=1  apply (hub ou cluster) falha ecoando o corpo recebido no stderr,
+#                     como o kubectl faz ao falhar um patch client-side
 #   STUB_OC_SERVER    resposta de `whoami --show-server` (padrão https://api.teste.example.com:443)
 #   STUB_OC_VAZIO_N   quantas leituras de authentication.config voltam vazias antes do nome
 #   STUB_OC_SECRET_NAME  nome do Secret do console (padrão entra-console-openshift-console)
@@ -34,9 +36,9 @@ if [[ -z "$kc" ]]; then
         fi
       done
       exit 0 ;;
-    apply) cat >/dev/null
-      [[ "${STUB_OC_APPLY_FALHA:-0}" != 1 ]] || { echo "oc stub: apply falhou" >&2; exit 1; }
-      echo "secret/auto-import-secret configured"; exit 0 ;;
+    apply)
+      [[ "${STUB_OC_APPLY_FALHA:-0}" != 1 ]] || { echo "oc stub: apply falhou, patch:" >&2; cat >&2; exit 1; }
+      cat >/dev/null; echo "secret/auto-import-secret configured"; exit 0 ;;
   esac
   exit 0
 fi
@@ -53,9 +55,14 @@ case "$1" in
     exit 0 ;;
   create)
     for a in "$@"; do
-      [[ "$a" == --from-file=clientSecret=* ]] && cat "${a#--from-file=clientSecret=}" > "$STUB_DIR/oc-from-file"
+      if [[ "$a" == --from-file=clientSecret=* ]]; then
+        cat "${a#--from-file=clientSecret=}" > "$STUB_DIR/oc-from-file"
+        echo "data:"; echo "  raw: $(cat "$STUB_DIR/oc-from-file")"
+      fi
     done
     echo "apiVersion: v1"; echo "kind: Stub"; exit 0 ;;
-  apply) cat >/dev/null; echo "stub configured"; exit 0 ;;
+  apply)
+    [[ "${STUB_OC_APPLY_FALHA:-0}" != 1 ]] || { echo "oc stub: apply falhou, patch:" >&2; cat >&2; exit 1; }
+    cat >/dev/null; echo "stub configured"; exit 0 ;;
 esac
 exit 0

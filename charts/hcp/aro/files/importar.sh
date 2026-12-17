@@ -8,7 +8,8 @@
 #
 #  Os `oc` do hub usam o ServiceAccount do pod, com KUBECONFIG fora do ambiente (`env -u`): o
 #  kubeconfig do cluster novo só é lido pelo `--from-file`, nunca é a configuração do `oc`.
-#  O YAML do Secret (que contém o kubeconfig) passa só pelo pipe, nunca por stdout/stderr/log.
+#  O YAML do Secret (que contém o kubeconfig) passa só pelo pipe, nunca por stdout/stderr/log:
+#  a saída do `oc apply` é descartada, pois em erro ela repete o corpo do Secret.
 #
 #  Variáveis: ARO_HCP_ENV e as de login-az.sh (só usadas quando falta importar).
 # ---------------------------------------------------------------------------
@@ -43,7 +44,10 @@ az aro hcp cluster request-credential -n "$CLUSTER_NAME" -g "$CUSTOMER_RG_NAME" 
   --context "aro-$CLUSTER_NAME" --file "$KCFG" -o none
 [[ -s "$KCFG" ]] || morre "request-credential não gravou o kubeconfig de $CLUSTER_NAME"
 
+# apply server-side (sem cópia em last-applied) e saída descartada: se o patch falha, o oc imprime
+# o corpo (com o kubeconfig) no stderr, então a mensagem de erro é genérica.
 hub create secret generic auto-import-secret -n "$CLUSTER_NAME" \
   --from-file=kubeconfig="$KCFG" --from-literal=autoImportRetry=5 \
-  --dry-run=client -o yaml | hub apply -f -
+  --dry-run=client -o yaml | hub apply --server-side --force-conflicts -f - >/dev/null 2>&1 \
+  || morre "não consegui aplicar o auto-import-secret em $CLUSTER_NAME (saída do oc omitida: contém o kubeconfig)"
 ok "auto-import-secret aplicado em $CLUSTER_NAME: o ACM importa o cluster em instantes"

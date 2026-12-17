@@ -173,8 +173,11 @@ done
 [[ "$SECRET_NAME" =~ ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$ ]] || morre "nome de Secret inesperado em authentication.config: $SECRET_NAME"
 
 az keyvault secret download "${KV[@]}" --file "$TMPD/clientSecret"
+# apply server-side (sem cópia em last-applied) e saída descartada: se o patch falha, o oc imprime
+# o corpo (com o clientSecret) no stderr, então a mensagem de erro é genérica.
 spoke create secret generic "$SECRET_NAME" -n openshift-config --from-file=clientSecret="$TMPD/clientSecret" \
-  --dry-run=client -o yaml | spoke apply -f -
+  --dry-run=client -o yaml | spoke apply --server-side --force-conflicts -f - >/dev/null 2>&1 \
+  || morre "não consegui aplicar o Secret openshift-config/$SECRET_NAME (saída do oc omitida: contém o client secret)"
 rm -f "$TMPD/clientSecret"
 ok "Secret openshift-config/$SECRET_NAME aplicado"
 

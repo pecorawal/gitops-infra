@@ -97,7 +97,7 @@ class TestEntraIdScript(unittest.TestCase):
                              "secret set", "external-auth create", "secret recover"]:
                 self.assertNotIn(proibido, log)
             self.assertIn(f"oc create secret generic {NOME_SECRET} -n openshift-config", log)
-            self.assertIn("oc apply -f -", log)
+            self.assertIn("oc apply --server-side --force-conflicts -f -", log)
             self.assertEqual(self._recebido_pelo_oc(tmp), SEGREDO_APP)
             self._sem_segredo(r, log)
             self.assertEqual(os.listdir(os.path.join(tmp, "t")), [])
@@ -237,6 +237,16 @@ class TestEntraIdScript(unittest.TestCase):
             self.assertIn("credencial de outro tenant", r.stderr)
             self.assertNotIn("ad app", log)
             self.assertNotIn("oc ", log)
+
+    def test_apply_falha_nao_vaza_segredo(self):
+        # o stub ecoa o corpo do patch (com o clientSecret) no stderr, como o kubectl
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_OC_APPLY_FALHA="1")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn(f"não consegui aplicar o Secret openshift-config/{NOME_SECRET}", r.stderr)
+            self._sem_segredo(r, log)
+            self.assertNotIn("patch:", r.stdout + r.stderr)
+            self.assertEqual(os.listdir(os.path.join(tmp, "t")), [])
 
     def test_sem_admins(self):
         with tempfile.TemporaryDirectory() as tmp:

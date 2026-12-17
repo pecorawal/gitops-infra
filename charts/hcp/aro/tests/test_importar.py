@@ -52,7 +52,7 @@ class TestImportarScript(unittest.TestCase):
             self.assertIn("--from-file=kubeconfig=", create)
             self.assertIn("--from-literal=autoImportRetry=5", create)
             self.assertIn("--dry-run=client", create)
-            self.assertIn("oc apply -f -", log)
+            self.assertIn("oc apply --server-side --force-conflicts -f -", log)
             # o kubeconfig só trafega pelo pipe: nem stdout, nem stderr, nem argv/log
             for saida in (r.stdout, r.stderr):
                 self.assertNotIn(KUBECONFIG_FALSO, saida)
@@ -85,6 +85,17 @@ class TestImportarScript(unittest.TestCase):
             self.assertEqual(r.returncode, 2)
             self.assertNotIn("request-credential", log)
             self.assertNotIn("create secret", log)
+
+    def test_apply_falha_nao_vaza_kubeconfig(self):
+        # o stub ecoa o corpo do patch no stderr, como o kubectl: nada disso pode sair do script
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log, _ = self._roda(tmp, STUB_OC_APPLY_FALHA="1")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("não consegui aplicar o auto-import-secret", r.stderr)
+            for saida in (r.stdout, r.stderr):
+                self.assertNotIn(KUBECONFIG_FALSO, saida)
+                self.assertNotIn("patch:", saida)
+            self.assertIn("oc apply --server-side --force-conflicts -f -", log)
 
     def test_falha_do_az_nao_deixa_arquivo(self):
         with tempfile.TemporaryDirectory() as tmp:
