@@ -55,15 +55,43 @@ O cofre e os papéis dos dois SPs saem de
     --eso-sp <appId-do-eso> --sp <appId-do-sp-do-cluster> [--dry-run]
 ```
 
-Depois, grave a credencial do cluster (e apague o arquivo):
+Depois, grave a credencial do cluster no cofre, uma vez por apelido. O segredo
+`sp-<apelido>` é um JSON com quatro campos:
+
+| Campo | De onde vem |
+|---|---|
+| `tenantId` | `az account show --query tenantId -o tsv` (tem de ser o do hub) |
+| `subscriptionId` | `az account show --query id -o tsv`: a subscription onde os clusters serão criados |
+| `clientId` | o appId do SP do cluster (o mesmo passado em `--sp` acima) |
+| `clientSecret` | um client secret válido desse SP (só você tem; não vai para o Git) |
+
+Quem grava precisa de `Key Vault Secrets Officer` no cofre. Ser Owner da subscription não basta
+num cofre RBAC:
 
 ```bash
-cat > sp.json <<'JSON'
-{"tenantId": "...", "subscriptionId": "...", "clientId": "...", "clientSecret": "..."}
-JSON
-az keyvault secret set --vault-name kv-plataforma -n sp-<apelido> --file sp.json -o none
-shred -u sp.json
+az role assignment create --assignee <seu-upn> --role "Key Vault Secrets Officer" \
+  --scope "$(az keyvault show -n kv-plataforma --query id -o tsv)"
 ```
+
+O comando abaixo pede o secret sem mostrá-lo, monta o JSON só em memória (nada em disco ou no
+histórico do shell) e confere no fim:
+
+```bash
+read -rsp 'client secret: ' CS; echo
+printf '{"tenantId":"%s","subscriptionId":"%s","clientId":"%s","clientSecret":"%s"}' \
+    "<tenantId>" "<subscriptionId>" "<clientId>" "$CS" \
+  | az keyvault secret set --vault-name kv-plataforma -n sp-<apelido> --file /dev/stdin -o none \
+  && echo GRAVADO
+unset CS
+az keyvault secret show --vault-name kv-plataforma -n sp-<apelido> --query "{nome:name,criado:attributes.created}" -o tsv
+```
+
+Sem `GRAVADO` e sem a última linha, o segredo não foi gravado: confira `az account show`
+(conta e subscription certas) e o papel acima.
+
+Sem a permissão do Microsoft Graph (tabela acima), use `entraId.enabled: false` no cluster: ele é
+criado e importado no ACM, com acesso pelo kubeconfig de admin. Ligue depois, quando a permissão
+sair; o próximo sync roda o Job `entra-id`.
 
 O tenant do SP tem de ser o do hub (`azure.platformTenantId`): credencial de outro tenant é
 **recusada antes de qualquer criação**.
