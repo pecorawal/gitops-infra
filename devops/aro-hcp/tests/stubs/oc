@@ -3,12 +3,15 @@
 #   Exige --kubeconfig=<f> e --context=<c> antes do subcomando, com <c> presente em <f>
 #   (o kubeconfig do az stub); grava "--kubeconfig=... --context=..." em $STUB_DIR/oc-globais
 #   e registra no log só "oc <subcomando ...>".
-#   Sem --kubeconfig = chamada ao hub (ServiceAccount do pod, Job importar): vale só com KUBECONFIG
-#   fora do ambiente; grava "KUBECONFIG=<valor>" em $STUB_DIR/oc-hub. Atende:
-#     get managedcluster <c> -o jsonpath=...  -> "True" com STUB_OC_MC_AVAILABLE=1
-#     create secret generic ... --from-file=kubeconfig=<f> -> yaml (com o conteúdo de <f>) no stdout;
-#       o conteúdo vai para $STUB_DIR/oc-from-file-kubeconfig
-#     apply -f - -> lê o stdin; STUB_OC_APPLY_FALHA=1 faz falhar
+#   Sem --kubeconfig = chamada ao hub (etapa importar): exige --context=<hub>; grava
+#   "context=<c>" em $STUB_DIR/oc-hub. Atende:
+#     whoami                      -> falha com STUB_OC_WHOAMI_FALHA=1
+#     get managedcluster <c> ...  -> "True" com STUB_OC_MC_AVAILABLE=1 ou depois do apply do
+#                                    auto-import-secret (nunca com STUB_OC_MC_NUNCA=1)
+#     create secret generic ... --from-file=kubeconfig=<f> -> yaml no stdout; o conteúdo vai para
+#                                    $STUB_DIR/oc-from-file-kubeconfig
+#     apply -f -                  -> o corpo vai para $STUB_DIR/oc-hub-apply
+#   No cluster, --from-file=<k>=<f> grava o conteúdo em $STUB_DIR/oc-from-file-<k>.
 #   STUB_OC_APPLY_FALHA=1  apply (hub ou cluster) falha ecoando o corpo recebido no stderr,
 #                     como o kubectl faz ao falhar um patch client-side
 #   STUB_OC_SERVER    resposta de `whoami --show-server` (padrão https://api.teste.example.com:443)
@@ -23,22 +26,33 @@ done
 [[ -z "${STUB_LOG:-}" ]] || printf 'oc %s\n' "$*" >> "$STUB_LOG"
 [[ -z "${STUB_DIR:-}" ]] || printf -- '--kubeconfig=%s --context=%s\n' "$kc" "$ctx" >> "$STUB_DIR/oc-globais"
 if [[ -z "$kc" ]]; then
-  [[ -z "${KUBECONFIG:-}" ]] || { echo "oc stub: chamada ao hub com KUBECONFIG=$KUBECONFIG" >&2; exit 1; }
-  [[ -z "${STUB_DIR:-}" ]] || echo "KUBECONFIG=${KUBECONFIG:-}" >> "$STUB_DIR/oc-hub"
+  # chamada ao hub: contexto do hub (etapa importar), nunca um kubeconfig temporário
+  [[ -n "$ctx" ]] || { echo "oc stub: chamada sem --kubeconfig e sem --context" >&2; exit 1; }
+  [[ -z "${STUB_DIR:-}" ]] || echo "context=$ctx" >> "$STUB_DIR/oc-hub"
   case "$1" in
-    get) [[ "${STUB_OC_MC_AVAILABLE:-0}" != 1 ]] || echo True; exit 0 ;;
+    whoami) [[ "${STUB_OC_WHOAMI_FALHA:-0}" == 1 ]] && { echo "error: You must be logged in to the server (Unauthorized)" >&2; exit 1; }
+            echo "kube:admin"; exit 0 ;;
+    get)
+      if [[ "$2" == managedcluster ]]; then
+        [[ "${STUB_OC_MC_NUNCA:-0}" == 1 ]] && exit 0
+        [[ "${STUB_OC_MC_AVAILABLE:-0}" == 1 || -e "$STUB_DIR/mc-importado" ]] && echo True
+      fi
+      exit 0 ;;
     create)
       for a in "$@"; do
         if [[ "$a" == --from-file=kubeconfig=* ]]; then
           cat "${a#--from-file=kubeconfig=}" > "$STUB_DIR/oc-from-file-kubeconfig"
-          echo "apiVersion: v1"; echo "kind: Secret"; echo "data:"; echo "  kubeconfig: $(base64 -w0 < "$STUB_DIR/oc-from-file-kubeconfig")"
-          echo "  raw: $(cat "$STUB_DIR/oc-from-file-kubeconfig")"
+          echo "apiVersion: v1"; echo "kind: Secret"; echo "metadata:"; echo "  name: auto-import-secret"
+          echo "stringData:"; echo "  raw: $(tail -1 "$STUB_DIR/oc-from-file-kubeconfig")"
         fi
       done
       exit 0 ;;
     apply)
-      [[ "${STUB_OC_APPLY_FALHA:-0}" != 1 ]] || { echo "oc stub: apply falhou, patch:" >&2; cat >&2; exit 1; }
-      cat >/dev/null; echo "secret/auto-import-secret configured"; exit 0 ;;
+      corpo=$(cat)
+      [[ "${STUB_OC_APPLY_FALHA:-0}" != 1 ]] || { echo "oc stub: apply falhou, patch:" >&2; echo "$corpo" >&2; exit 1; }
+      { echo "---"; echo "$corpo"; } >> "$STUB_DIR/oc-hub-apply"
+      [[ "$corpo" == *auto-import-secret* ]] && touch "$STUB_DIR/mc-importado"
+      echo "applied"; exit 0 ;;
   esac
   exit 0
 fi
@@ -58,6 +72,10 @@ case "$1" in
       if [[ "$a" == --from-file=clientSecret=* ]]; then
         cat "${a#--from-file=clientSecret=}" > "$STUB_DIR/oc-from-file"
         echo "data:"; echo "  raw: $(cat "$STUB_DIR/oc-from-file")"
+      elif [[ "$a" == --from-file=*=* ]]; then
+        k=${a#--from-file=}; f=${k#*=}; k=${k%%=*}
+        cat "$f" > "$STUB_DIR/oc-from-file-$k"
+        echo "data:"; echo "  raw: $(cat "$f")"
       fi
     done
     echo "apiVersion: v1"; echo "kind: Stub"; exit 0 ;;

@@ -12,6 +12,7 @@
 #    ./devops/aro-hcp/criar-cluster.sh logs       falhas do activity log (RG do cliente e gerenciado), últimas LOGS_HORAS (3)
 #    ./devops/aro-hcp/criar-cluster.sh tudo       cluster + nodepool + acesso + status (padrão)
 #    ./devops/aro-hcp/criar-cluster.sh entra      login pelo Entra ID: app, external-auth, console (entra-id.sh)
+#    ./devops/aro-hcp/criar-cluster.sh importar   importa no ACM do hub, com creds/pull-secret.txt (importar.sh)
 #    várias etapas em sequência: ./devops/aro-hcp/criar-cluster.sh status logs
 #
 #  --dry-run (em qualquer posição): só lê do Azure e mostra o que criaria.
@@ -44,9 +45,16 @@ set -- "${ARGS[@]:-}"
 ETAPAS=("$@"); [[ -n "${ETAPAS[0]:-}" ]] || ETAPAS=(tudo)   # uma ou mais, em sequência
 ETAPA="${ETAPAS[*]}"
 for e in "${ETAPAS[@]}"; do
-  [[ " cluster nodepool acesso status logs tudo entra " == *" $e "* ]] \
-    || { sed -n '2,23p' "$0"; printf '  \033[31m✘\033[0m etapa desconhecida: %s\n' "$e" >&2; exit 1; }
+  [[ " cluster nodepool acesso status logs tudo entra importar " == *" $e "* ]] \
+    || { sed -n '2,24p' "$0"; printf '  \033[31m✘\033[0m etapa desconhecida: %s\n' "$e" >&2; exit 1; }
 done
+
+# Um .env de laboratório com HUB_CONTEXT=hub gravaria o kubeconfig dele por cima do contexto do hub
+if [[ " ${ETAPAS[*]} " == *" acesso "* || " ${ETAPAS[*]} " == *" tudo "* ]] && [[ "$HUB_CONTEXT" == "hub" ]] \
+   && [[ "$(readlink -f "$ENV_FILE")" != "$(readlink -f devops/aro-hcp/aro-hcp.env 2>/dev/null || true)" ]]; then
+  printf '  \033[31m✘\033[0m %s tem HUB_CONTEXT=hub, que é o contexto do cluster raiz: no .env de um laboratório use HUB_CONTEXT=<nome do laboratório> (README, capítulo 10)\n' "$ENV_FILE" >&2
+  exit 1
+fi
 
 # shellcheck source=lib-az.sh
 source "$ARO_HCP_LIB"
@@ -328,6 +336,7 @@ for e in "${ETAPAS[@]}"; do
     logs)     logs ;;
     tudo)     cluster; nodepool; acesso; status ;;
     entra)    ao_lado entra-id.sh "Login pelo Entra ID" ;;
+    importar) ao_lado importar.sh "Importação no ACM" ;;
   esac
 done
 titulo "Fim ($ETAPA)"
