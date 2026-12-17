@@ -190,6 +190,8 @@ cluster() {
     for s in "${DP_OPERADORES[@]}"; do v=$(var_mi DP "$s"); idf+=(--assign-data-plane-operator-identity "$s" "${!v}"); done
     [[ "$KMS_ENABLED" == "true" ]] && kmsf=(--kms-vault-name "$KEYVAULT_NAME" --vault-visibility Public
                                             --kms-active-key "{name:$KMS_KEY_NAME,version:$KMS_KEY_VERSION}")
+    # shellcheck disable=SC2207  # duas palavras fixas, sem espaço nem glob
+    [[ "$KMS_ENABLED" == "true" ]] && kmsf+=($(flags_key_management_mode))
 
     run az aro hcp cluster create -n "$CLUSTER_NAME" -g "$CUSTOMER_RG_NAME" -l "$LOCATION" \
       --version "$CLUSTER_VERSION" --channel-group "$CHANNEL_GROUP" \

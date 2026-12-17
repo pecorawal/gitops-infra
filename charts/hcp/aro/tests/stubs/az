@@ -15,6 +15,7 @@
 #   STUB_KV_SET_FALHA=1  faz `keyvault secret set` falhar
 #   STUB_EXTERNAL_AUTH   existe | falta (padrão falta)
 #   STUB_DIR             diretório de estado do stub (segredo recuperado)
+#   STUB_KMM=1           `aro hcp cluster create --help` lista --key-management-mode (az >= 2.94.1)
 [[ -z "${STUB_LOG:-}" ]] || printf 'az %s\n' "$*" >> "$STUB_LOG"
 CONSOLE_STUB="https://console-openshift-console.apps.teste.example.com"
 # valor de uma opção: --opt valor ou --opt=valor
@@ -23,6 +24,9 @@ opt() { local n=$1; shift; while (($#)); do
 kv_estado() {
   if [[ -n "${STUB_DIR:-}" && -e "$STUB_DIR/kv-recuperado" ]]; then echo existe; else echo "${STUB_KV_SEGREDO:-falta}"; fi
 }
+if [[ "$1 $2 $3 $4" == "aro hcp cluster create" && " $* " == *" --help "* ]]; then
+  echo "Arguments"; [[ "${STUB_KMM:-0}" == 1 ]] && echo "    --key-management-mode [Required]"; exit 0
+fi
 case "$1" in
   version|--version) echo "${STUB_AZ_VERSION:-2.93.0}"; exit 0 ;;
   account)

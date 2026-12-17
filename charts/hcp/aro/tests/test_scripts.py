@@ -113,3 +113,24 @@ class TestImagemDoJob(unittest.TestCase):
                     for cmd in self.AUSENTES_NA_IMAGEM:
                         self.assertIsNone(re.search(r"(^|[|;&(\s])%s\s" % cmd, codigo),
                                           "%s:%d usa %s, ausente na imagem do Job" % (nome, n, cmd))
+
+
+class TestKeyManagementMode(unittest.TestCase):
+    # az >= 2.94.1 exige --key-management-mode no cluster create; o 2.94.0 não o conhece.
+    def _flags(self, kmm):
+        env = dict(os.environ, PATH=STUBS + ":" + os.environ["PATH"], STUB_KMM=kmm, AZ_BIN="az")
+        r = subprocess.run(["bash", "-c", 'source "$1"; flags_key_management_mode', "_",
+                            os.path.join(FILES, "lib-az.sh")],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.split()
+
+    def test_cli_nova_recebe_customer_managed(self):
+        self.assertEqual(self._flags("1"), ["--key-management-mode", "CustomerManaged"])
+
+    def test_cli_antiga_nao_recebe_a_opcao(self):
+        self.assertEqual(self._flags("0"), [])
+
+    def test_criar_cluster_usa_as_flags(self):
+        with open(os.path.join(FILES, "criar-cluster.sh")) as f:
+            self.assertIn("flags_key_management_mode", f.read())

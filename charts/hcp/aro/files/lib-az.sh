@@ -155,6 +155,15 @@ JQ
 # A extensão 'aro' do az (az aro hcp cluster create, 1.0.13+) sempre envia
 # etcd.dataEncryption = CustomerManaged/KMS: com KMS_ENABLED=false a API recusa a
 # criação ("a user-assigned identity for the kms control plane operator is required").
+# az >= 2.94.1 exige --key-management-mode no `aro hcp cluster create`; o 2.94.0 não conhece a
+# opção. Imprime a opção só quando a CLI a lista no help.
+flags_key_management_mode() {
+  if az aro hcp cluster create --help 2>/dev/null | grep -q -- '--key-management-mode'; then
+    echo "--key-management-mode CustomerManaged"
+  fi
+  return 0
+}
+
 exigir_kms_pela_cli() {
   [[ "${KMS_ENABLED:-}" == "true" ]] && return 0
   erro "KMS_ENABLED=$KMS_ENABLED, mas o 'az aro hcp cluster create' atual exige KMS (chave do cliente)."
