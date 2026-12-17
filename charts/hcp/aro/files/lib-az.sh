@@ -156,11 +156,11 @@ JQ
 # etcd.dataEncryption = CustomerManaged/KMS: com KMS_ENABLED=false a API recusa a
 # criação ("a user-assigned identity for the kms control plane operator is required").
 # az >= 2.94.1 exige --key-management-mode no `aro hcp cluster create`; o 2.94.0 não conhece a
-# opção. Imprime a opção só quando a CLI a lista no help.
+# opção. Imprime a opção só quando a CLI a lista no help. O help vai para uma variável, e não
+# para um `| grep -q`: com pipefail, o grep sai cedo, o az leva SIGPIPE e a pipeline "falha".
 flags_key_management_mode() {
-  if az aro hcp cluster create --help 2>/dev/null | grep -q -- '--key-management-mode'; then
-    echo "--key-management-mode CustomerManaged"
-  fi
+  local h; h=$(az aro hcp cluster create --help 2>/dev/null || true)
+  [[ "$h" == *--key-management-mode* ]] && echo "--key-management-mode CustomerManaged"
   return 0
 }
 

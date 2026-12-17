@@ -119,7 +119,8 @@ class TestKeyManagementMode(unittest.TestCase):
     # az >= 2.94.1 exige --key-management-mode no cluster create; o 2.94.0 não o conhece.
     def _flags(self, kmm):
         env = dict(os.environ, PATH=STUBS + ":" + os.environ["PATH"], STUB_KMM=kmm, AZ_BIN="az")
-        r = subprocess.run(["bash", "-c", 'source "$1"; flags_key_management_mode', "_",
+        # set -euo pipefail como em criar-cluster.sh
+        r = subprocess.run(["bash", "-c", 'set -euo pipefail; source "$1"; flags_key_management_mode', "_",
                             os.path.join(FILES, "lib-az.sh")],
                            capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)

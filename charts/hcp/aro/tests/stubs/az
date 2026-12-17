@@ -25,7 +25,9 @@ kv_estado() {
   if [[ -n "${STUB_DIR:-}" && -e "$STUB_DIR/kv-recuperado" ]]; then echo existe; else echo "${STUB_KV_SEGREDO:-falta}"; fi
 }
 if [[ "$1 $2 $3 $4" == "aro hcp cluster create" && " $* " == *" --help "* ]]; then
-  echo "Arguments"; [[ "${STUB_KMM:-0}" == 1 ]] && echo "    --key-management-mode [Required]"; exit 0
+  echo "Arguments"; [[ "${STUB_KMM:-0}" == 1 ]] && echo "    --key-management-mode [Required]"
+  # help longo, como o real: com grep -q + pipefail o az levaria SIGPIPE
+  for i in $(seq 1 20000); do echo "    linha $i do help"; done; exit 0
 fi
 case "$1" in
   version|--version) echo "${STUB_AZ_VERSION:-2.93.0}"; exit 0 ;;
