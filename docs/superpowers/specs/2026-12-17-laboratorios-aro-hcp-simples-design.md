@@ -12,6 +12,9 @@ dependem do cliente, como o app no Entra ID, continuam existindo, mas cada um vi
 
 ## Fluxo de um cluster novo
 
+Pré-requisito único, para todos os laboratórios: o pull secret da Red Hat em `creds/pull-secret.txt`
+(ver [Pull secret](#pull-secret-da-red-hat-credspull-secrettxt)).
+
 ```text
 1. cp devops/aro-hcp/aro-hcp.env.example devops/aro-hcp/aro-hcp.env.<nome>   # preencher (fora do Git)
 2. export ARO_HCP_ENV=devops/aro-hcp/aro-hcp.env.<nome>
@@ -45,6 +48,10 @@ completa e o ACM mostra só a versão do Kubernetes.
 
 ### Etapa `importar` (nova)
 
+No cluster novo, com o kubeconfig admin temporário (sem arquivo em disco):
+
+- cria o `kube-system/additional-pull-secret` a partir de `creds/pull-secret.txt` (seção abaixo).
+
 No hub, com o contexto `hub`:
 
 - cria o `ManagedCluster` com os rótulos do `.env`, que são novas variáveis opcionais:
@@ -56,17 +63,31 @@ No hub, com o contexto `hub`:
 Alternativa sem script: a tela **Infrastructure → Clusters → Import cluster** do ACM, com o
 kubeconfig do `criar-cluster.sh acesso`.
 
-### Pull secret da Red Hat (uma vez, no hub)
+### Pull secret da Red Hat: `creds/pull-secret.txt`
 
-Um ARO HCP novo só baixa imagens do registry da Microsoft, e o agente do ACM vem do
-`registry.redhat.io`. A proposta é preencher `spec.imagePullSecret` do `MultiClusterHub` (hoje
-vazio) com o pull secret da Red Hat. Assim o ACM manda o pull secret junto na importação de cada
-cluster. **Isso ainda precisa ser testado.** Se não funcionar, a etapa `importar` copia o
-`additional-pull-secret` do hub para o cluster novo, como foi feito à mão no `dev-aro-hcp`.
+Um ARO HCP novo só baixa imagens do registry da Microsoft. O agente do ACM vem do
+`registry.redhat.io` e, sem o pull secret da Red Hat, fica em `ImagePullBackOff`.
+
+**O usuário coloca o pull secret em `creds/pull-secret.txt`, na raiz do repositório.** A pasta
+`creds/` está no `.gitignore` e nunca vai para o Git. É o mesmo arquivo do passo 0 do
+`plataforma/README.md`, usado no hub. Basta fazer isso uma vez, e ele serve para todos os
+laboratórios:
+
+```bash
+# baixar em https://console.redhat.com/openshift/downloads (Pull secret)
+mkdir -p creds && mv ~/Downloads/pull-secret.txt creds/ && chmod 600 creds/pull-secret.txt
+git status --short creds/        # não deve listar nada
+```
+
+Antes de importar, a etapa `importar` cria, a partir desse arquivo, o Secret
+`kube-system/additional-pull-secret` no cluster novo. É o mesmo mecanismo do ARO HCP usado no hub:
+o `global-pull-secret-syncer` junta esse Secret ao pull secret dos nodes. Se `creds/pull-secret.txt`
+não existir, a etapa para logo no começo e diz onde baixar o arquivo.
 
 ## O que vai para o Git
 
-Nada por cluster. Os `.env` ficam fora do Git, como o do hub, e segredo nenhum passa pelo Git.
+Nada por cluster. Os `.env` e o `creds/pull-secret.txt` ficam fora do Git, como no hub, e segredo
+nenhum passa pelo Git.
 
 ## O que sai
 
