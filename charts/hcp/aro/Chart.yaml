@@ -1,5 +1,0 @@
-apiVersion: v2
-name: aro
-description: Cluster ARO HCP criado por Jobs no hub (ACM/Argo CD), com login do Entra ID e import no ACM
-type: application
-version: 0.1.0

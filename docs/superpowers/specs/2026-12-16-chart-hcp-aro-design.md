@@ -1,3 +1,5 @@
+> **Substituído** por `docs/superpowers/specs/2026-12-17-laboratorios-aro-hcp-simples-design.md` (o chart `charts/hcp/aro` foi removido).
+
 # Chart `charts/hcp/aro`: novo cluster ARO HCP pelo Git, importado no ACM do cluster-raiz
 
 ## Por quê

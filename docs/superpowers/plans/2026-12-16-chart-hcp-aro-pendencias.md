@@ -1,3 +1,5 @@
+> **Substituído** por `docs/superpowers/specs/2026-12-17-laboratorios-aro-hcp-simples-design.md` (o chart `charts/hcp/aro` foi removido).
+
 # Pendências do chart charts/hcp/aro
 
 Registro da execução do plano `2026-12-16-chart-hcp-aro.md`: decisões tomadas durante a execução, pontos menores adiados e verificações que só podem ser feitas num hub real.

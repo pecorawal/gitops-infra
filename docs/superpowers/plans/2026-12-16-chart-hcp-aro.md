@@ -1,3 +1,5 @@
+> **Substituído** por `docs/superpowers/specs/2026-12-17-laboratorios-aro-hcp-simples-design.md` (o chart `charts/hcp/aro` foi removido).
+
 # Plano de implementação do chart `charts/hcp/aro`
 
 > **Para agentes:** sub-skill obrigatória: use superpowers:subagent-driven-development ou

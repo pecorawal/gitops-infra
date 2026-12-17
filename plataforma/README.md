@@ -240,10 +240,11 @@ QuayRegistry fica em `ConfigInvalid` até o Secret existir e sobe sozinho em seg
 > Nesse caso, a criação falha com `RequestDisallowedByPolicy` ou o Quay não consegue gravar: peça a
 > exceção para esta conta ou use outro storage.
 
-### 3b. Cofre da plataforma e Secret do ESO (só para clusters ARO HCP por GitOps)
+### 3b. Cofre da plataforma e Secret do ESO
 
-O ESO vem **ligado** no catálogo, e o `ClusterSecretStore` `azure-kv-plataforma` lê o Key Vault onde
-ficam `sp-<apelido>` e `entra-<cluster>` do [chart `hcp/aro`](../charts/hcp/aro/README.md). Uma vez (o Secret só pode ser criado depois do passo 4, quando o ESO já criou o namespace
+O ESO vem **ligado** no catálogo, e o `ClusterSecretStore` `azure-kv-plataforma` lê o Key Vault da
+plataforma. Nele ficam os `entra-<cluster>`, gravados pela etapa `entra` dos
+[laboratórios ARO HCP](../devops/aro-hcp/README.md#10-laboratórios-outros-clusters). Uma vez (o Secret só pode ser criado depois do passo 4, quando o ESO já criou o namespace
 `external-secrets`):
 
 ```bash

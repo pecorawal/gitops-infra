@@ -30,8 +30,8 @@ externalSecretsConfig:
   # Repassado como está para spec.appConfig, ex.: {logLevel: 2}
   appConfig: {}
 
-# ClusterSecretStore do cofre da plataforma (Azure Key Vault), lido pelos charts
-# charts/hcp/aro. Fica desligado até o operador criar o cofre
+# ClusterSecretStore do cofre da plataforma (Azure Key Vault), com os entra-<cluster>
+# dos laboratórios ARO HCP. Fica desligado até o operador criar o cofre
 # (bootstrap/0-hub/scripts/keyvault-plataforma.sh) e preencher vaultUrl e tenantId.
 clusterSecretStore:
   azureKv:

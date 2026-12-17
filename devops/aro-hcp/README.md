@@ -19,10 +19,8 @@ por GitOps (`bootstrap/1-clusters/`, `clusters/`), e a esteira da branch `devops
  ACM + GitOps + Pipelines ── 6 ──────────▶  o cluster vira o hub
 ```
 
-> **Os scripts moram no chart.** `prereqs-azure.sh`, `criar-cluster.sh` e `lib-az.sh` aqui são
-> **links simbólicos** para [`charts/hcp/aro/files/`](../../charts/hcp/aro/files/): o roteiro manual
-> continua com os mesmos comandos `./devops/aro-hcp/*.sh`. Para criar **outros** clusters por GitOps
-> (Jobs no hub), veja o [chart `hcp/aro`](../../charts/hcp/aro/README.md).
+> **Outros clusters** (laboratórios) usam os mesmos scripts, com um `.env` para cada um, e depois
+> são importados no ACM do hub. Ver o [capítulo 10](#10-laboratórios-outros-clusters).
 
 ## Dois caminhos: terminal ou portal
 
@@ -82,6 +80,7 @@ existem só pelo terminal, por isso quem veio pelo portal termina o passo 1 com 
 7. [Diagnóstico e problemas conhecidos](#7-diagnóstico-e-problemas-conhecidos)
 8. [Destruir o ambiente](#8-destruir-o-ambiente)
 9. [Referência dos scripts](#9-referência-dos-scripts)
+10. [Laboratórios (outros clusters)](#10-laboratórios-outros-clusters)
 
 ---
 
@@ -1354,7 +1353,10 @@ Confira se não ficou nada que não seja dos scripts no RG antes de apagá-lo.
 |---|---|
 | `aro-hcp.env` | Parâmetros (seção 2). |
 | `prereqs-azure.sh` | Pré-requisitos do Azure. Etapas: `az-cli` `verificar` `providers` `rede` `identidades` `kms` `papeis` `saida` `tudo` (padrão). |
-| `criar-cluster.sh` | Cluster, node pool e acesso. Etapas: `cluster` `nodepool` `acesso` `status` `logs` `tudo` (padrão). |
+| `criar-cluster.sh` | Cluster, node pool e acesso. Etapas: `cluster` `nodepool` `acesso` `status` `logs` `tudo` (padrão), e `entra` e `importar` (capítulo 10), que não fazem parte do `tudo`. |
+| `entra-id.sh` | Etapa `entra`: o capítulo 6 automatizado (app, `external-auth`, Secret do console, `cluster-admin`). |
+| `importar.sh` | Etapa `importar`: pull secret da Red Hat no cluster, `ManagedCluster` e importação no ACM do hub. |
+| `tests/` | Testes dos scripts com stubs de `az` e `oc`: `python3 -m unittest discover -s devops/aro-hcp/tests`. |
 | `lib-az.sh` | Comum aos dois: saída, `--dry-run`, garantia do az CLI, quota, policy de região e o aviso de saída inesperada. |
 | `.saida/<cluster>.env` | Gerado pelo prereqs, lido pelo criar-cluster. Fora do Git. |
 
@@ -1371,3 +1373,82 @@ Referências: [Quickstart ARO HCP](https://learn.microsoft.com/azure/openshift/q
 [Cluster customizado](https://learn.microsoft.com/azure/openshift/howto-create-custom-hosted-cluster) ·
 [Conectar ao cluster](https://learn.microsoft.com/azure/openshift/connect-hosted-control-planes-cluster) ·
 `az aro hcp cluster external-auth create --help`
+
+---
+
+## 10. Laboratórios (outros clusters)
+
+Um laboratório é outro ARO HCP, criado pelos **mesmos scripts** do cluster-raiz e importado no ACM
+do hub. Nada vai para o Git: o `.env` do laboratório e o pull secret ficam fora dele, e os segredos
+ficam no cofre da plataforma e no próprio cluster.
+
+```
+ creds/pull-secret.txt  (uma vez)
+ aro-hcp.env.<nome>  ── prereqs-azure.sh ──▶ rede, identidades, Key Vault do etcd
+                     ── criar-cluster.sh ──▶ cluster + node pool + acesso (contexto <nome>)
+                     ── … entra ───────────▶ app <nome>-auth, login no console e no oc
+                     ── … importar ────────▶ pull secret, ManagedCluster, agente do ACM
+```
+
+### 10.1 Uma vez: o pull secret da Red Hat
+
+Um ARO HCP novo só baixa imagens do registry da Microsoft. O agente do ACM vem do
+`registry.redhat.io` e, sem o pull secret, fica em `ImagePullBackOff`. A etapa `importar` lê o
+arquivo `creds/pull-secret.txt` e para logo no começo se ele não existir:
+
+```bash
+# baixar em https://console.redhat.com/openshift/downloads (Pull secret)
+mkdir -p creds && mv ~/Downloads/pull-secret.txt creds/ && chmod 600 creds/pull-secret.txt
+git status --short creds/        # não deve listar nada: creds/ está no .gitignore
+```
+
+É o mesmo arquivo do passo 0 do [`plataforma/README.md`](../../plataforma/README.md).
+
+### 10.2 Criar um laboratório
+
+```bash
+cp devops/aro-hcp/aro-hcp.env.example devops/aro-hcp/aro-hcp.env.lab1   # fora do Git
+#   CLUSTER_NAME=lab1, CUSTOMER_RG_NAME=rg-lab1, KEYVAULT_NAME=kv-lab1 (nome global!),
+#   HUB_CONTEXT=lab1   ← o contexto do PRÓPRIO laboratório, nunca "hub"
+#   PLATAFORMA_KEYVAULT=<cofre da plataforma>, ACM_LABELS="env=lab"
+export ARO_HCP_ENV=devops/aro-hcp/aro-hcp.env.lab1
+
+./devops/aro-hcp/prereqs-azure.sh            # ~5 min
+./devops/aro-hcp/criar-cluster.sh            # ~25 min: cluster, node pool, contexto lab1
+./devops/aro-hcp/criar-cluster.sh entra      # ~3 min: login pelo Entra ID
+./devops/aro-hcp/criar-cluster.sh importar   # ~3 min: aparece no ACM com a versão do OpenShift
+```
+
+- **`HUB_CONTEXT`**: no `.env` de um laboratório, é o nome dele. Com `hub`, a etapa `acesso`
+  gravaria o kubeconfig do laboratório por cima do contexto do cluster-raiz, e por isso ela recusa.
+- **Contexto do hub expirado**: a etapa `importar` avisa. Para renovar, use o `.env` do hub:
+  `ARO_HCP_ENV=devops/aro-hcp/aro-hcp.env ./devops/aro-hcp/criar-cluster.sh acesso`.
+- **Etapa `entra` é obrigatória.** Sem login externo, o console do ARO HCP não sobe, o
+  `ClusterVersion` não completa e o ACM mostra só a versão do Kubernetes (`v1.3x`).
+- **Quem roda `entra`** precisa poder criar apps no tenant (ou usar o modelo B, abaixo) e ter
+  **Key Vault Secrets Officer** no cofre da plataforma:
+  `az role assignment create --assignee <seu UPN> --role "Key Vault Secrets Officer" --scope $(az keyvault show -n <cofre> --query id -o tsv)`.
+- **Outra subscription**: faça `az login` / `az account set` nela antes do `prereqs-azure.sh`.
+
+### 10.3 Modelo B: o app é da equipe de nuvem
+
+Se você não pode criar apps no Entra ID, peça o app à equipe de nuvem com o texto da 6.2.B. Depois,
+coloque `ENTRA_CLIENT_ID=<application-client-id>` no `.env` do laboratório e rode a etapa `entra`. Ela
+não cria nem altera o app: só pede o client secret (sem eco), guarda-o no cofre da plataforma e faz
+o resto (external-auth, Secret do console, `cluster-admin`).
+
+### 10.4 Login pelo `oc`
+
+É a seção 6.7. O client ID é o do app `<nome>-auth`
+(`az ad app list --display-name <nome>-auth --query "[].appId" -o tsv`), e o client secret está no
+cofre da plataforma, no segredo `entra-<nome>`.
+
+### 10.5 Remover um laboratório
+
+```bash
+oc --context hub delete managedcluster lab1          # o ACM remove o agente e o namespace lab1 do hub
+az group delete -n rg-lab1 --yes                     # cluster, rede, identidades, Key Vault do etcd
+az ad app delete --id $(az ad app list --display-name lab1-auth --query "[0].appId" -o tsv)
+az keyvault secret delete --vault-name <cofre da plataforma> -n entra-lab1
+oc config delete-context lab1
+```

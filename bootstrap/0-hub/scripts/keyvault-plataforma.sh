@@ -2,17 +2,16 @@
 # ---------------------------------------------------------------------------
 #  Key Vault da plataforma: onde ficam os segredos dos clusters ARO HCP
 #
-#  O chart charts/hcp/aro lê, pelo ESO (ClusterSecretStore azure-kv-plataforma):
-#    sp-<apelido>     JSON {tenantId, subscriptionId, clientId, clientSecret} do SP
-#    entra-<cluster>  client secret da app do Entra ID (gravado pelo Job do cluster)
+#    entra-<cluster>  client secret do app do Entra ID, gravado pela etapa `entra` de
+#                     devops/aro-hcp/criar-cluster.sh (com o login de quem roda)
+#  O ESO (ClusterSecretStore azure-kv-plataforma) lê o cofre no hub.
 #
 #  Este script, idempotente:
 #    1. cria ou reaproveita o resource group e o cofre (modo RBAC, sem access policies);
 #    2. dá "Key Vault Secrets User" ao SP do ESO (--eso-sp: só lê);
-#    3. dá "Key Vault Secrets Officer" a cada SP de cluster (--sp: grava entra-<cluster>).
+#    3. dá "Key Vault Secrets Officer" a cada --sp (appId de SP ou de conta que grava entra-<cluster>).
+#       Quem roda a etapa `entra` com a própria conta precisa desse papel (README do aro-hcp, cap. 10).
 #  Não manipula nenhum segredo nem imprime valores: só ids de aplicações.
-#  Gravar o JSON sp-<apelido> fica com quem administra o cofre:
-#    az keyvault secret set --vault-name <cofre> -n sp-<apelido> --file <json> (apague o arquivo depois)
 #
 #    ./bootstrap/0-hub/scripts/keyvault-plataforma.sh -n kv-plataforma -g rg-plataforma \
 #        -l canadacentral --eso-sp <appId-do-eso> --sp <appId-do-sp> [--sp <outro>] [--purge-protection] [--dry-run]
@@ -86,6 +85,6 @@ atribuir "$ESO_SP" "Key Vault Secrets User"
 for sp in "${SPS[@]+"${SPS[@]}"}"; do atribuir "$sp" "Key Vault Secrets Officer"; done
 
 titulo "Próximos passos"
-echo "  1. grave sp-<apelido> no cofre (JSON com tenantId, subscriptionId, clientId, clientSecret)"
+echo "  1. quem roda a etapa entra precisa de Key Vault Secrets Officer neste cofre (devops/aro-hcp/README.md, cap. 10)"
 echo "  2. no values do ESO: clusterSecretStore.azureKv.vaultUrl=https://$COFRE.vault.azure.net, tenantId e enabled=true"
 echo "  3. crie o Secret azure-kv-eso (clientId/clientSecret do SP do ESO), ver plataforma/operadores/eso/values.yaml"
