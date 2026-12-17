@@ -156,13 +156,24 @@ declararem. Para um cluster "limpo", tire-o do Placement dessas políticas antes
 
 ## Remover um cluster (manual)
 
-Apagar o diretório **não** destrói nada (o ApplicationSet não usa `prune`). Na ordem:
+Apagar o diretório **não** destrói nada no Azure (o ApplicationSet não usa `prune`). Mas a
+Application tem `selfHeal`: se ela ainda existir quando o cluster for apagado, o Argo CD reaplica o
+chart e o Job `criar` **recria o cluster e a app do Entra ID**. Por isso o Git e o Argo CD vêm
+primeiro, na ordem:
 
 ```bash
-# nomes derivados (CLUSTER_NAME, CUSTOMER_RG_NAME, KEYVAULT_NAME), do mesmo values que criou o cluster
+# 0. nomes derivados (CLUSTER_NAME, CUSTOMER_RG_NAME, KEYVAULT_NAME), do values que criou o cluster
 eval "$(helm template t charts/hcp/aro -f clusters-aro-hcp/<c>/values.yaml \
   | grep -E '^ *(CLUSTER_NAME|CUSTOMER_RG_NAME|KEYVAULT_NAME)=' | sed 's/^ *//')"
 
+# 1. tira o cluster do Git: o ApplicationSet remove a Application aro-hcp-<c>
+git rm -r clusters-aro-hcp/<c> && git commit -m "aro-hcp: remove <c>" && git push origin devops
+
+# 2. confirma que a Application sumiu (esperado: NotFound); se demorar, apague-a
+oc get application.argoproj.io aro-hcp-<c> -n openshift-gitops
+oc delete application.argoproj.io aro-hcp-<c> -n openshift-gitops --ignore-not-found
+
+# 3. só agora destrói
 az aro hcp cluster delete -n "$CLUSTER_NAME" -g "$CUSTOMER_RG_NAME" --yes   # leva node pool e RG gerenciado
 az group delete -n "$CUSTOMER_RG_NAME" --yes                                # rede, identidades, Key Vault do KMS
 az keyvault purge -n "$KEYVAULT_NAME"                                       # libera o nome (global)
@@ -171,11 +182,12 @@ az keyvault secret delete --vault-name <cofre-da-plataforma> -n entra-<c>   # e,
 az keyvault secret purge  --vault-name <cofre-da-plataforma> -n entra-<c>
 oc delete managedcluster <c>
 oc delete ns <c>                                                            # Jobs, ExternalSecret, ConfigMap
-git rm -r clusters-aro-hcp/<c> && git commit -m "aro-hcp: remove <c>" && git push origin devops
 ```
 
-Se a Application `aro-hcp-<c>` ainda existir depois de apagar o diretório, remova-a também
-(`oc delete application.argoproj.io aro-hcp-<c> -n openshift-gitops`).
+A Application gerada **não** tem `resources-finalizer`: removê-la não apaga em cascata o que ela
+criou. O `ManagedCluster`, o `KlusterletAddonConfig` e o Namespace têm `Prune=false,Delete=false` e
+sobrevivem de qualquer forma; Jobs, ConfigMap e `ExternalSecret` também ficam. Por isso o passo 3
+apaga o `ManagedCluster` e o namespace à mão.
 
 ## Testes
 

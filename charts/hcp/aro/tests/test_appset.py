@@ -58,5 +58,17 @@ class TestModelo(unittest.TestCase):
             self.assertFalse([l for l in f if l.rstrip() == "---"])
 
 
+class TestReadme(unittest.TestCase):
+    def test_remocao_tira_a_application_antes_de_destruir(self):
+        with open(os.path.join(RAIZ, "charts", "hcp", "aro", "README.md")) as f:
+            txt = f.read()
+        sec = txt[txt.index("## Remover um cluster"):]
+        git_rm = sec.index("git rm -r clusters-aro-hcp/")
+        app = sec.index("oc get application.argoproj.io aro-hcp-<c>")
+        for destrutivo in ("az aro hcp cluster delete", "oc delete managedcluster"):
+            self.assertLess(git_rm, sec.index(destrutivo), destrutivo)
+            self.assertLess(app, sec.index(destrutivo), destrutivo)
+
+
 if __name__ == "__main__":
     unittest.main()
