@@ -87,6 +87,19 @@ class TestReadme(unittest.TestCase):
         for destrutivo in ("az aro hcp cluster delete", "oc delete managedcluster"):
             self.assertLess(git_rm, sec.index(destrutivo), destrutivo)
             self.assertLess(app, sec.index(destrutivo), destrutivo)
+        self.assertLess(git_rm, app)
+        # espera o NotFound da Application antes de destruir
+        self.assertIn("NotFound", sec[app:sec.index("az aro hcp cluster delete")])
+
+    def test_remocao_descreve_o_finalizer(self):
+        # Applications geradas por ApplicationSet têm resources-finalizer: removê-las cascateia
+        with open(os.path.join(RAIZ, "charts", "hcp", "aro", "README.md")) as f:
+            txt = f.read()
+        sec = txt[txt.index("## Remover um cluster"):txt.index("## Testes")]
+        self.assertNotRegex(sec, r"(?i)n[ãa]o\*{0,2} tem `?resources-finalizer")
+        self.assertIn("resources-finalizer.argocd.argoproj.io", sec)
+        for sobrevive in ("Namespace", "ManagedCluster", "KlusterletAddonConfig"):
+            self.assertIn(sobrevive, sec)
 
 
 if __name__ == "__main__":

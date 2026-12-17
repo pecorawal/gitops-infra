@@ -8,8 +8,10 @@
 #  Adicionar um cluster = copiar clusters-aro-hcp/modelo, preencher e commitar na
 #  branch devops. O modelo em si é excluído (tem <MAIUSCULAS> e não renderiza).
 #
-#  Sem "prune": apagar o diretório do cluster NÃO apaga o ManagedCluster nem os
-#  Jobs. A destruição é manual (README do chart, "Remover um cluster").
+#  Sem "prune". Apagar o diretório do cluster remove a Application, que tem o
+#  resources-finalizer: Jobs, ConfigMap, ExternalSecret e RBAC vão junto; o Namespace,
+#  o ManagedCluster e o KlusterletAddonConfig (Delete=false) e tudo no Azure ficam.
+#  A destruição é manual (README do chart, "Remover um cluster").
 #
 #  Aplicar no hub (fica aqui, em raiz/, e não em manifestos/, para não ser lido
 #  pela raiz main):  oc apply -f bootstrap/1-clusters/raiz/appset-aro-hcp.yaml

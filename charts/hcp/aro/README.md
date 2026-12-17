@@ -182,8 +182,10 @@ eval "$(helm template t charts/hcp/aro -f clusters-aro-hcp/<c>/values.yaml \
 # 1. tira o cluster do Git: o ApplicationSet remove a Application aro-hcp-<c>
 git rm -r clusters-aro-hcp/<c> && git commit -m "aro-hcp: remove <c>" && git push origin devops
 
-# 2. confirma que a Application sumiu (esperado: NotFound); se demorar, apague-a
-oc get application.argoproj.io aro-hcp-<c> -n openshift-gitops
+# 2. espera a Application sumir: repita até a resposta ser NotFound (o finalizer apaga antes os
+#    recursos dela). Só siga para o passo 3 depois do NotFound. Se ela não for removida pelo
+#    ApplicationSet, apague-a (também em cascata) e espere o NotFound do mesmo jeito.
+oc get application.argoproj.io aro-hcp-<c> -n openshift-gitops   # esperado: Error ... NotFound
 oc delete application.argoproj.io aro-hcp-<c> -n openshift-gitops --ignore-not-found
 
 # 3. só agora destrói
@@ -194,13 +196,15 @@ az ad app delete --id "$(az ad app list --display-name aro-hcp-<c> --query '[0].
 az keyvault secret delete --vault-name <cofre-da-plataforma> -n entra-<c>   # e, se quiser:
 az keyvault secret purge  --vault-name <cofre-da-plataforma> -n entra-<c>
 oc delete managedcluster <c>
-oc delete ns <c>                                                            # Jobs, ExternalSecret, ConfigMap
+oc delete ns <c>                                                            # o que sobrou no namespace
 ```
 
-A Application gerada **não** tem `resources-finalizer`: removê-la não apaga em cascata o que ela
-criou. O `ManagedCluster`, o `KlusterletAddonConfig` e o Namespace têm `Prune=false,Delete=false` e
-sobrevivem de qualquer forma; Jobs, ConfigMap e `ExternalSecret` também ficam. Por isso o passo 3
-apaga o `ManagedCluster` e o namespace à mão.
+A Application gerada pelo ApplicationSet tem o finalizer `resources-finalizer.argocd.argoproj.io`
+(o ApplicationSet não usa `preserveResourcesOnDeletion`): removê-la, no passo 1 ou no `oc delete`
+do passo 2, **apaga em cascata** o que ela criou — Jobs (e pods), ConfigMap, `ExternalSecret` (e o
+Secret `azure-sp`, que é dele), ServiceAccount, Role/RoleBinding e ClusterRole/ClusterRoleBinding.
+Sobrevivem só os que têm `Delete=false`: o Namespace, o `ManagedCluster` e o
+`KlusterletAddonConfig`. Por isso o passo 3 apaga o `ManagedCluster` e o namespace à mão.
 
 ## Testes
 
