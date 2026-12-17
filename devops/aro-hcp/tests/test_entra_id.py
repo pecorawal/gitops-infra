@@ -94,6 +94,20 @@ class TestEntraId(unittest.TestCase):
             self.assertIn("ad app list --display-name teste-auth", log)
             self.assertIn("ad app create --display-name teste-auth", log)
 
+    def test_nome_parecido_nao_conta_como_o_app(self):
+        # az ad app list --display-name casa por prefixo: teste-auth-old não é teste-auth
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_APP_OUTROS="outro-id:teste-auth-old")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn("ad app create", log)
+            self.assertNotIn("outro-id", log)
+
+    def test_so_nome_parecido_cria_o_app(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_APP_EXISTE="0", STUB_APP_OUTROS="outro-id:teste-auth-old")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(log.count("ad app create"), 1)
+
     def test_app_existente_idempotente(self):
         with tempfile.TemporaryDirectory() as tmp:
             r, log = self._roda(tmp)

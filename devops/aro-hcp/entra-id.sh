@@ -80,8 +80,12 @@ if [[ -n "$ENTRA_CLIENT_ID" ]]; then
   ok "modelo B: app $CLIENT_ID da equipe de nuvem (redirect URIs: ${URIS_QUERO[*]})"
 else
   # em variável antes: uma falha do az (set -e) não pode virar "app não existe" e criar outro
-  ids=$(az ad app list --display-name "$APP_NAME" --query "[].appId" -o tsv)
-  IDS=(); [[ -z "$ids" ]] || mapfile -t IDS <<<"$ids"
+  # --display-name casa por prefixo (lab1-auth-old também vem): só conta o nome exato
+  lista=$(az ad app list --display-name "$APP_NAME" --query "[].[appId,displayName]" -o tsv)
+  IDS=()
+  while IFS=$'\t' read -r id nome; do
+    [[ -n "$id" && "$nome" == "$APP_NAME" ]] && IDS+=("$id")
+  done <<<"$lista"
   if (( ${#IDS[@]} > 1 )); then
     morre "há ${#IDS[@]} apps chamados $APP_NAME no Entra ID (${IDS[*]}): apague as sobras e rode de novo"
   elif (( ${#IDS[@]} == 1 )); then

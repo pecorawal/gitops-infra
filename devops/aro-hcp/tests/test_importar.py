@@ -181,6 +181,33 @@ class TestAcessoGuarda(unittest.TestCase):
             log = os.path.join(tmp, "az.log")
             self.assertFalse(os.path.exists(log) and "request-credential" in open(log).read())
 
+    def test_acesso_recusa_contexto_do_hub_com_outro_nome(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copia = copia_scripts(tmp)
+            env_file = os.path.join(tmp, "aro-hcp.env.lab")
+            escreve_env(env_file, {**ENV_BASE, "HUB_CONTEXT": "raiz", "ACM_HUB_CONTEXT": "raiz"})
+            env = {"PATH": f"{STUBS}:{os.environ['PATH']}", "HOME": tmp, "ARO_HCP_ENV": env_file,
+                   "STUB_LOG": os.path.join(tmp, "az.log")}
+            r = subprocess.run(["bash", os.path.join(copia, "criar-cluster.sh"), "acesso"],
+                               cwd=tmp, env=env, capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("HUB_CONTEXT", r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "az.log")))
+
+    def test_criar_cluster_importar_sem_pull_secret_para_antes_do_az(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            copia = copia_scripts(tmp)
+            env_file = os.path.join(tmp, "aro-hcp.env.lab")
+            escreve_env(env_file, ENV_LAB)
+            env = {"PATH": f"{STUBS}:{os.environ['PATH']}", "HOME": tmp, "ARO_HCP_ENV": env_file,
+                   "PULL_SECRET_FILE": os.path.join(tmp, "nao-existe.txt"),
+                   "STUB_LOG": os.path.join(tmp, "az.log")}
+            r = subprocess.run(["bash", os.path.join(copia, "criar-cluster.sh"), "importar"],
+                               cwd=tmp, env=env, capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("console.redhat.com", r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(tmp, "az.log")), "nenhum az antes do aviso")
+
     def test_criar_cluster_tem_etapa_importar(self):
         with tempfile.TemporaryDirectory() as tmp:
             copia = copia_scripts(tmp)

@@ -6,6 +6,7 @@
 #   STUB_MISSING=1       faz `az group show` e `az keyvault show` falharem (nao existem)
 #   Entra ID / cofre / cluster (Job entra-id):
 #   STUB_APP_EXISTE=1    `ad app list` devolve app-id-stub (senão, lista vazia)
+#   STUB_APP_OUTROS      apps de nome parecido (id:nome ...), também devolvidos por `ad app list`
 #   STUB_APP_URIS        redirect URIs da app existente (padrão: as duas do cluster stub)
 #   STUB_SP_FALTA=1      faz `ad sp show` falhar
 #   STUB_APP_SECRET      valor devolvido por `ad app credential reset` e gravado por `secret download`
@@ -71,7 +72,9 @@ case "$1" in
     case "$2 $3" in
       "signed-in-user show") echo "eu@example.com" ;;
       "sp show") [[ "${STUB_SP_FALTA:-0}" == 1 ]] && exit 1; echo "oid-stub" ;;
-      "app list") [[ "${STUB_APP_EXISTE:-0}" == 1 ]] && echo "app-id-stub" ;;
+      "app list") # como o real: --display-name casa por prefixo; a saída segue o --query do script
+                  [[ "${STUB_APP_EXISTE:-0}" == 1 ]] && printf 'app-id-stub\tteste-auth\n'
+                  for o in ${STUB_APP_OUTROS:-}; do printf '%s\t%s\n' "${o%%:*}" "${o#*:}"; done ;;
       "app create") echo "app-id-stub" ;;
       "app show") for u in ${STUB_APP_URIS:-http://localhost:8000 $CONSOLE_STUB/auth/callback}; do echo "$u"; done ;;
       "app credential") [[ "$4" == reset ]] && echo "${STUB_APP_SECRET:-}" ;;

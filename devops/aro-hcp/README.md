@@ -1440,7 +1440,7 @@ o resto (external-auth, Secret do console, `cluster-admin`).
 ### 10.4 Login pelo `oc`
 
 É a seção 6.7. O client ID é o do app `<nome>-auth`
-(`az ad app list --display-name <nome>-auth --query "[].appId" -o tsv`), e o client secret está no
+(`az ad app list --display-name <nome>-auth --query "[?displayName=='<nome>-auth'].appId" -o tsv`), e o client secret está no
 cofre da plataforma, no segredo `entra-<nome>`.
 
 ### 10.5 Remover um laboratório
@@ -1448,7 +1448,8 @@ cofre da plataforma, no segredo `entra-<nome>`.
 ```bash
 oc --context hub delete managedcluster lab1          # o ACM remove o agente e o namespace lab1 do hub
 az group delete -n rg-lab1 --yes                     # cluster, rede, identidades, Key Vault do etcd
-az ad app delete --id $(az ad app list --display-name lab1-auth --query "[0].appId" -o tsv)
+APP=$(az ad app list --display-name lab1-auth --query "[?displayName=='lab1-auth'].appId" -o tsv)   # nome exato
+[[ -n "$APP" ]] && az ad app delete --id "$APP"
 az keyvault secret delete --vault-name <cofre da plataforma> -n entra-lab1
 oc config delete-context lab1
 ```

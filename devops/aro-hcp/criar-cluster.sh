@@ -50,9 +50,16 @@ for e in "${ETAPAS[@]}"; do
 done
 
 # Um .env de laboratório com HUB_CONTEXT=hub gravaria o kubeconfig dele por cima do contexto do hub
-if [[ " ${ETAPAS[*]} " == *" acesso "* || " ${ETAPAS[*]} " == *" tudo "* ]] && [[ "$HUB_CONTEXT" == "hub" ]] \
+if [[ " ${ETAPAS[*]} " == *" acesso "* || " ${ETAPAS[*]} " == *" tudo "* ]] && [[ "${HUB_CONTEXT:-}" == "${ACM_HUB_CONTEXT:-hub}" ]] \
    && [[ "$(readlink -f "$ENV_FILE")" != "$(readlink -f devops/aro-hcp/aro-hcp.env 2>/dev/null || true)" ]]; then
-  printf '  \033[31m✘\033[0m %s tem HUB_CONTEXT=hub, que é o contexto do cluster raiz: no .env de um laboratório use HUB_CONTEXT=<nome do laboratório> (README, capítulo 10)\n' "$ENV_FILE" >&2
+  printf '  \033[31m✘\033[0m %s tem HUB_CONTEXT=${HUB_CONTEXT:-}, que é o contexto do cluster raiz: no .env de um laboratório use HUB_CONTEXT=<nome do laboratório> (README, capítulo 10)\n' "$ENV_FILE" >&2
+  exit 1
+fi
+
+# importar sem o pull secret da Red Hat: avisa antes de qualquer chamada ao Azure
+if [[ " ${ETAPAS[*]} " == *" importar "* ]] && (( ! DRY )) \
+   && ! jq -e '.auths | length > 0' "${PULL_SECRET_FILE:-creds/pull-secret.txt}" >/dev/null 2>&1; then
+  printf '  \033[31m✘\033[0m pull secret da Red Hat ausente ou inválido em %s: baixe em https://console.redhat.com/openshift/downloads (Pull secret) e salve em creds/pull-secret.txt (chmod 600)\n' "${PULL_SECRET_FILE:-creds/pull-secret.txt}" >&2
   exit 1
 fi
 
