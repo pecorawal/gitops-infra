@@ -55,6 +55,19 @@ class TestEntraId(unittest.TestCase):
         with open(os.path.join(tmp, "oc-from-file")) as f:
             return f.read()
 
+    @staticmethod
+    def _valores(linha, flag):
+        """Valores de uma opção do az na linha do log (até a próxima opção)."""
+        tokens = linha.split()
+        if flag not in tokens:
+            return None
+        vals = []
+        for t in tokens[tokens.index(flag) + 1:]:
+            if t.startswith("-"):
+                break
+            vals.append(t)
+        return vals
+
     def _set_kv(self, log):
         return [l for l in log.splitlines() if SET_KV in l]
 
@@ -65,8 +78,10 @@ class TestEntraId(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(log.count("ad app create"), 1)
             create = next(l for l in log.splitlines() if "ad app create" in l)
-            self.assertIn("http://localhost:8000", create)
-            self.assertIn(f"{CONSOLE}/auth/callback", create)
+            # Web = só o console (confidencial); o oc é cliente público, sem segredo (AADSTS7000218)
+            self.assertEqual(self._valores(create, "--web-redirect-uris"), [f"{CONSOLE}/auth/callback"])
+            self.assertEqual(self._valores(create, "--public-client-redirect-uris"), ["http://localhost"])
+            self.assertEqual(self._valores(create, "--is-fallback-public-client"), ["true"])
             self.assertIn("ad sp create --id app-id-stub", log)
             self.assertEqual(log.count("ad app credential reset"), 1)
             self.assertIn("--years 1", log)
@@ -122,12 +137,32 @@ class TestEntraId(unittest.TestCase):
 
     def test_app_existente_ganha_uri_que_falta(self):
         with tempfile.TemporaryDirectory() as tmp:
-            r, log = self._roda(tmp, STUB_APP_URIS="http://localhost:8000 https://antigo.example.com/auth/callback")
+            r, log = self._roda(tmp, STUB_APP_URIS="https://antigo.example.com/auth/callback")
             self.assertEqual(r.returncode, 0, r.stderr)
             upd = next(l for l in log.splitlines() if "ad app update" in l)
             self.assertIn("--id app-id-stub", upd)
-            for uri in ["http://localhost:8000", "https://antigo.example.com/auth/callback", f"{CONSOLE}/auth/callback"]:
-                self.assertIn(uri, upd)
+            self.assertEqual(sorted(self._valores(upd, "--web-redirect-uris")),
+                             sorted(["https://antigo.example.com/auth/callback", f"{CONSOLE}/auth/callback"]))
+
+    def test_app_antigo_com_localhost_na_web_vira_cliente_publico(self):
+        # app criado pela versão antiga: localhost em Web e sem public client -> o oc login falha
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_APP_URIS=f"http://localhost:8000 {CONSOLE}/auth/callback",
+                                STUB_APP_PUB="", STUB_APP_FALLBACK="")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            upds = [l for l in log.splitlines() if "ad app update" in l]
+            self.assertEqual(len(upds), 1)
+            self.assertEqual(self._valores(upds[0], "--web-redirect-uris"), [f"{CONSOLE}/auth/callback"])
+            self.assertEqual(self._valores(upds[0], "--public-client-redirect-uris"), ["http://localhost"])
+            self.assertEqual(self._valores(upds[0], "--is-fallback-public-client"), ["true"])
+
+    def test_app_so_sem_public_client_liga_o_fluxo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, STUB_APP_FALLBACK="false")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            upd = next(l for l in log.splitlines() if "ad app update" in l)
+            self.assertEqual(self._valores(upd, "--is-fallback-public-client"), ["true"])
+            self.assertIsNone(self._valores(upd, "--web-redirect-uris"))
 
     def test_app_nova_com_segredo_antigo_regera(self):
         # cluster recriado: a app é nova, o segredo do cofre é da app antiga e não serve
@@ -248,6 +283,24 @@ class TestEntraId(unittest.TestCase):
                 self.assertEqual(f.read(), SEGREDO_B)   # o cofre recebeu o secret digitado
             self.assertIn("--issuer-audience [cid-b]", log)
             self._sem_segredo(r, log, SEGREDO_B)
+
+    def test_modelo_b_avisa_o_que_falta_no_app_sem_alterar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, env_arquivo={"ENTRA_CLIENT_ID": "cid-b"},
+                                STUB_APP_URIS=f"http://localhost:8000 {CONSOLE}/auth/callback",
+                                STUB_APP_PUB="", STUB_APP_FALLBACK="false", STUB_KV_APPID="cid-b")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn("ad app update", log)
+            saida = r.stdout + r.stderr
+            self.assertIn("--public-client-redirect-uris http://localhost", saida)
+            self.assertIn("--is-fallback-public-client true", saida)
+            self.assertIn("equipe de nuvem", saida)
+
+    def test_modelo_b_app_certo_sem_aviso(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, log = self._roda(tmp, env_arquivo={"ENTRA_CLIENT_ID": "cid-b"}, STUB_KV_APPID="cid-b")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn("--is-fallback-public-client", r.stdout + r.stderr)
 
     def test_modelo_b_segredo_ja_no_cofre_nao_pede_stdin(self):
         with tempfile.TemporaryDirectory() as tmp:

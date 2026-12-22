@@ -15,8 +15,8 @@
 #
 #  Variáveis do .env (ARO_HCP_ENV, padrão devops/aro-hcp/aro-hcp.env): CLUSTER_NAME,
 #  CUSTOMER_RG_NAME, PLATAFORMA_KEYVAULT (obrigatória), ENTRA_ADMINS (UPNs separados por espaço;
-#  padrão: quem está logado no az), ENTRA_CLIENT_ID (modelo B), ENTRA_SECRET_VALIDITY_YEARS (1),
-#  ENTRA_CALLBACK_PORT (8000). Do ambiente: ENTRA_ESPERA_SEGUNDOS (600), ENTRA_ESPERA_INTERVALO (15).
+#  padrão: quem está logado no az), ENTRA_CLIENT_ID (modelo B), ENTRA_SECRET_VALIDITY_YEARS (1).
+#  Do ambiente: ENTRA_ESPERA_SEGUNDOS (600), ENTRA_ESPERA_INTERVALO (15).
 # ---------------------------------------------------------------------------
 set -euo pipefail   # sem set -x: o segredo não pode ir para a tela
 if raiz=$(git rev-parse --show-toplevel 2>/dev/null); then cd "$raiz"; fi
@@ -30,12 +30,10 @@ ENV_FILE=${ARO_HCP_ENV:-devops/aro-hcp/aro-hcp.env}
 source "$ENV_FILE"
 
 ENTRA_SECRET_VALIDITY_YEARS=${ENTRA_SECRET_VALIDITY_YEARS:-1}
-ENTRA_CALLBACK_PORT=${ENTRA_CALLBACK_PORT:-8000}
 ENTRA_CLIENT_ID=${ENTRA_CLIENT_ID:-}
 [[ -n "${PLATAFORMA_KEYVAULT:-}" ]] \
   || morre "PLATAFORMA_KEYVAULT vazio em $ENV_FILE: o cofre da plataforma guarda o client secret (bootstrap/0-hub/scripts/keyvault-plataforma.sh)"
 [[ "$ENTRA_SECRET_VALIDITY_YEARS" =~ ^[1-9][0-9]*$ ]] || morre "ENTRA_SECRET_VALIDITY_YEARS inválido: $ENTRA_SECRET_VALIDITY_YEARS"
-[[ "$ENTRA_CALLBACK_PORT" =~ ^[0-9]{1,5}$ ]] || morre "ENTRA_CALLBACK_PORT inválido: $ENTRA_CALLBACK_PORT"
 read -r -a ADMINS <<<"${ENTRA_ADMINS:-}"
 for u in "${ADMINS[@]}"; do
   [[ "$u" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || morre "admin inválido em ENTRA_ADMINS: $u"
@@ -72,12 +70,45 @@ CONSOLE_URL=$(az aro hcp cluster show -n "$CLUSTER_NAME" -g "$CUSTOMER_RG_NAME" 
 API_URL=$(az aro hcp cluster show -n "$CLUSTER_NAME" -g "$CUSTOMER_RG_NAME" --query properties.api.url -o tsv)
 [[ -n "$CONSOLE_URL" && -n "$API_URL" ]] || morre "cluster $CLUSTER_NAME sem console.url/api.url: rode antes ./devops/aro-hcp/criar-cluster.sh"
 ok "cluster $CLUSTER_NAME: API $API_URL, console $CONSOLE_URL"
-URIS_QUERO=("http://localhost:$ENTRA_CALLBACK_PORT" "$CONSOLE_URL/auth/callback")
+WEB_URI="$CONSOLE_URL/auth/callback"   # console: cliente confidencial (usa o client secret)
+PUB_URI="http://localhost"            # oc login (oc-oidc): cliente público, PKCE, qualquer porta
+
+# Lê do app as redirect URIs Web (sem as de localhost, que são do oc) e de cliente público e o
+# isFallbackPublicClient. Sem public client e com localhost em Web, o oc login falha com
+# AADSTS7000218 (o Entra ID exige client_secret na troca do código).
+le_app() {
+  local web pub
+  web=$(az ad app show --id "$CLIENT_ID" --query web.redirectUris -o tsv)
+  pub=$(az ad app show --id "$CLIENT_ID" --query publicClient.redirectUris -o tsv)
+  FALLBACK=$(az ad app show --id "$CLIENT_ID" --query isFallbackPublicClient -o tsv)
+  WEB=(); TEM_LOCALHOST_WEB=0
+  while read -r u; do
+    [[ -n "$u" ]] || continue
+    if [[ "$u" == http://localhost* ]]; then TEM_LOCALHOST_WEB=1; else WEB+=("$u"); fi
+  done <<<"$web"
+  PUB=(); [[ -z "$pub" ]] || mapfile -t PUB <<<"$pub"
+  AJUSTE=()
+  if (( TEM_LOCALHOST_WEB )) || [[ " ${WEB[*]} " != *" $WEB_URI "* ]]; then
+    [[ " ${WEB[*]} " == *" $WEB_URI "* ]] || WEB+=("$WEB_URI")
+    # --web-redirect-uris substitui a lista inteira: vão as que já existiam (menos localhost)
+    AJUSTE+=(--web-redirect-uris "${WEB[@]}")
+  fi
+  if [[ " ${PUB[*]} " != *" $PUB_URI "* ]]; then
+    AJUSTE+=(--public-client-redirect-uris "${PUB[@]}" "$PUB_URI")
+  fi
+  [[ "${FALLBACK,,}" == true ]] || AJUSTE+=(--is-fallback-public-client true)
+}
 
 # ---- 2. App registration e service principal ---------------------------------
 if [[ -n "$ENTRA_CLIENT_ID" ]]; then
   CLIENT_ID=$ENTRA_CLIENT_ID
-  ok "modelo B: app $CLIENT_ID da equipe de nuvem (redirect URIs: ${URIS_QUERO[*]})"
+  ok "modelo B: app $CLIENT_ID da equipe de nuvem"
+  le_app
+  if (( ${#AJUSTE[@]} )); then
+    # o app não é nosso: só avisa o que a equipe de nuvem precisa ajustar
+    printf '  \033[33m!\033[0m o app %s precisa de ajuste para o login funcionar; peça à equipe de nuvem:\n' "$CLIENT_ID" >&2
+    printf '      az ad app update --id %s %s\n' "$CLIENT_ID" "${AJUSTE[*]}" >&2
+  fi
 else
   # em variável antes: uma falha do az (set -e) não pode virar "app não existe" e criar outro
   # --display-name casa por prefixo (lab1-auth-old também vem): só conta o nome exato
@@ -90,22 +121,17 @@ else
     morre "há ${#IDS[@]} apps chamados $APP_NAME no Entra ID (${IDS[*]}): apague as sobras e rode de novo"
   elif (( ${#IDS[@]} == 1 )); then
     CLIENT_ID=${IDS[0]}
-    uris=$(az ad app show --id "$CLIENT_ID" --query web.redirectUris -o tsv)
-    URIS=(); [[ -z "$uris" ]] || mapfile -t URIS <<<"$uris"
-    falta=0
-    for u in "${URIS_QUERO[@]}"; do
-      [[ " ${URIS[*]} " == *" $u "* ]] || { URIS+=("$u"); falta=1; }
-    done
-    if (( falta )); then
-      # --web-redirect-uris substitui a lista inteira: vão as que já existiam mais as que faltam
-      az ad app update --id "$CLIENT_ID" --web-redirect-uris "${URIS[@]}" -o none
-      ok "app $APP_NAME ($CLIENT_ID): redirect URIs atualizadas"
+    le_app
+    if (( ${#AJUSTE[@]} )); then
+      az ad app update --id "$CLIENT_ID" "${AJUSTE[@]}" -o none
+      ok "app $APP_NAME ($CLIENT_ID): redirect URIs e cliente público ajustados"
     else
       ok "app $APP_NAME ($CLIENT_ID) já existe"
     fi
   else
     CLIENT_ID=$(az ad app create --display-name "$APP_NAME" --sign-in-audience AzureADMyOrg \
-      --web-redirect-uris "${URIS_QUERO[@]}" --query appId -o tsv)
+      --web-redirect-uris "$WEB_URI" --public-client-redirect-uris "$PUB_URI" \
+      --is-fallback-public-client true --query appId -o tsv)
     ok "app $APP_NAME criado ($CLIENT_ID)"
   fi
   if ! az ad sp show --id "$CLIENT_ID" -o none >/dev/null 2>&1; then

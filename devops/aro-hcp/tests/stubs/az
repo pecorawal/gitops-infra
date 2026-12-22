@@ -7,7 +7,9 @@
 #   Entra ID / cofre / cluster (Job entra-id):
 #   STUB_APP_EXISTE=1    `ad app list` devolve app-id-stub (senão, lista vazia)
 #   STUB_APP_OUTROS      apps de nome parecido (id:nome ...), também devolvidos por `ad app list`
-#   STUB_APP_URIS        redirect URIs da app existente (padrão: as duas do cluster stub)
+#   STUB_APP_URIS        redirect URIs Web da app existente (padrão: a do console do cluster stub)
+#   STUB_APP_PUB         redirect URIs de cliente público (Mobile and desktop; padrão: http://localhost)
+#   STUB_APP_FALLBACK    isFallbackPublicClient da app existente (padrão: true)
 #   STUB_SP_FALTA=1      faz `ad sp show` falhar
 #   STUB_APP_SECRET      valor devolvido por `ad app credential reset` e gravado por `secret download`
 #   STUB_KV_SEGREDO      existe | deletado | falta (padrão falta): estado de `keyvault secret`
@@ -76,7 +78,12 @@ case "$1" in
                   [[ "${STUB_APP_EXISTE:-0}" == 1 ]] && printf 'app-id-stub\tteste-auth\n'
                   for o in ${STUB_APP_OUTROS:-}; do printf '%s\t%s\n' "${o%%:*}" "${o#*:}"; done ;;
       "app create") echo "app-id-stub" ;;
-      "app show") for u in ${STUB_APP_URIS:-http://localhost:8000 $CONSOLE_STUB/auth/callback}; do echo "$u"; done ;;
+      "app show")
+        case "$(opt --query "$@")" in
+          web.redirectUris) for u in ${STUB_APP_URIS-$CONSOLE_STUB/auth/callback}; do echo "$u"; done ;;
+          publicClient.redirectUris) for u in ${STUB_APP_PUB-http://localhost}; do echo "$u"; done ;;
+          isFallbackPublicClient) echo "${STUB_APP_FALLBACK-true}" ;;
+        esac ;;
       "app credential") [[ "$4" == reset ]] && echo "${STUB_APP_SECRET:-}" ;;
     esac
     exit 0 ;;
