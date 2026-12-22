@@ -1,0 +1,41 @@
+# ---------------------------------------------------------------------------
+#  Ferramentas do assistente do cluster raiz (./raiz.sh): az + extensão aro, oc, jq, git.
+#  Construída localmente pelo raiz.sh; não é publicada em registry.
+#  Versões fixas, as mesmas que criaram o hub e os laboratórios (dez/2026):
+#    azure-cli 2.94.0 + extensão aro 1.0.14 (ARO HCP), oc 4.22
+#  Nenhum segredo entra na imagem: login do az, kubeconfig e creds/ chegam por volume.
+# ---------------------------------------------------------------------------
+FROM registry.access.redhat.com/ubi9/ubi:latest
+
+ARG AZ_CLI_VERSION=2.94.0
+ARG ARO_EXT_VERSION=1.0.14
+ARG OC_CHANNEL=stable-4.22
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+        python3.12 python3.12-pip jq git-core openssl tar gzip findutils procps-ng which \
+    && dnf clean all
+
+# az num venv em /opt/az (lib-az.sh o acha por AZ_VENV) e extensões fora do ~/.azure,
+# que é um volume (o login persiste entre execuções sem esconder a extensão da imagem)
+ENV AZ_VENV=/opt/az \
+    AZURE_EXTENSION_DIR=/opt/az-ext \
+    AZURE_CONFIG_DIR=/azure \
+    AZURE_CORE_COLLECT_TELEMETRY=false \
+    AZ_AUTO_UPDATE=false \
+    PATH=/opt/az/bin:/usr/local/bin:/usr/bin:/bin
+# configuração do build em /tmp: /azure fica vazio para o volume do login
+RUN python3.12 -m venv /opt/az \
+    && /opt/az/bin/pip install -q --no-cache-dir --disable-pip-version-check "azure-cli==${AZ_CLI_VERSION}" \
+    && AZURE_CONFIG_DIR=/tmp/az-build az extension add -n aro --version "${ARO_EXT_VERSION}" -y --only-show-errors \
+    && AZURE_CONFIG_DIR=/tmp/az-build az version -o none \
+    && rm -rf /tmp/az-build
+
+RUN curl -fsSL "https://mirror.openshift.com/pub/openshift-v4/x86_64/clients/ocp/${OC_CHANNEL}/openshift-client-linux-amd64-rhel9.tar.gz" \
+      | tar -xz -C /usr/local/bin oc kubectl \
+    && oc version --client >/dev/null
+
+# HOME gravável para qualquer uid (podman --userns=keep-id roda com o uid de quem chama)
+RUN mkdir -p /home/raiz /azure && chmod 0777 /home/raiz /azure && git config --system --add safe.directory /repo
+ENV HOME=/home/raiz
+WORKDIR /repo
+ENTRYPOINT ["bash", "devops/aro-hcp/assistente.sh"]
