@@ -58,24 +58,28 @@ cluster-raiz é o hub, então o prefixo é `hub`.
 
 ## Roteiro completo: o que é manual e por quê
 
+O caminho simples é o [`./raiz.sh`](../devops/aro-hcp/README.md#início-rápido-raizsh): ele roda os passos
+1 a 11 em ordem, num container, e a última coluna diz qual etapa dele faz cada um. A tabela continua
+valendo para quem roda à mão.
+
 Do zero até o hub pronto, estes são **todos** os passos que alguém executa: script, comando ou
 clique. O resto acontece sozinho (operadores, Argo CD). A coluna *Por que é manual* explica por que
 o passo não está no Git.
 
-| # | Passo | Comando | Por que é manual | Quando |
-|---|---|---|---|---|
-| 1 | Parâmetros do cluster | `cp devops/aro-hcp/aro-hcp.env.example devops/aro-hcp/aro-hcp.env` e preencher | O arquivo preenchido é do ambiente (região, nomes, faixas de rede): fica fora do Git. Os scripts param enquanto houver `PLACEHOLDER`. | Uma vez |
-| 2 | Pré-requisitos do Azure | `./devops/aro-hcp/prereqs-azure.sh` | Ainda não há cluster nem Argo CD: rede, identidades, Key Vault e papéis precisam existir antes. | Uma vez |
-| 3 | Cluster, node pool e acesso | `./devops/aro-hcp/criar-cluster.sh` | Idem: é o próprio cluster que vai rodar o Argo CD. | Uma vez |
-| 4 | Login com o Entra ID | capítulo 6 do [README do ARO HCP](../devops/aro-hcp/README.md#6-integração-com-o-microsoft-entra-id) | Cria objetos no Entra ID corporativo (fora do cluster), muitas vezes por outra equipe. | Uma vez |
-| 5 | Renovar o acesso admin | `./devops/aro-hcp/criar-cluster.sh acesso` | A credencial admin do ARO HCP expira em **24 h**. | Antes de cada sessão de trabalho como admin |
-| 6 | Pull secret da Red Hat | `oc create secret … additional-pull-secret` ([passo 0](#0-pull-secret-da-red-hat-obrigatório-no-aro-hcp)) | É credencial pessoal ou da organização: não pode ir para o Git. Sem ela nenhum operador Red Hat instala. | Uma vez |
-| 7 | Operador do GitOps | `oc apply -f bootstrap/0-hub/00-gitops-operator.yaml` ([passo 1](#1-instalar-o-openshift-gitops)) | Sem Argo CD não há quem instale o Argo CD. | Uma vez |
-| 8 | Permissão do Argo CD | `oc apply -f bootstrap/0-hub/01-argocd-rbac.yaml` ([passo 2](#2-dar-ao-argo-cd-permissão-de-instalar-a-plataforma)) | Uma ServiceAccount não pode se dar `cluster-admin`: só um humano com `cluster-admin`. | Uma vez |
-| 9 | Storage do Quay | `./bootstrap/0-hub/scripts/quay-storage-azure.sh` ([passo 3](#3-storage-do-quay-só-se-operadoresquayenabled-true)) | Cria recurso **no Azure** (fora do cluster) e grava a chave da storage account, que não pode ir para o Git. | Uma vez, antes de ligar o Quay |
-| 10 | Raiz da plataforma | `oc apply -f bootstrap/0-hub/02-raiz-plataforma.yaml` ([passo 4](#4-raiz-da-plataforma)) | É o ponto de partida do Argo CD. Depois dele, tudo é Git. | Uma vez |
-| 11 | Primeira conta do Quay | **Create Account** com `quayadmin` ([passo 6](#6-primeiro-acesso-a-cada-console)) | O Quay não cria usuário sozinho. Faça logo: até lá, qualquer um com acesso à rota pode criar a conta. | Uma vez, logo após o Quay subir |
-| 12 | Mais workers (recomendado) | `NP_REPLICAS` no `aro-hcp.env` + `az aro hcp cluster nodepool update -g <rg> --cluster-name <cluster> -n workers --replicas 5` (conferir a quota antes: `prereqs-azure.sh verificar`) | O node pool é recurso do Azure, gerido pelos scripts do ARO HCP, não pelo Argo CD. | Antes de usar o hub de verdade |
+| # | Passo | Comando | Por que é manual | Quando | `./raiz.sh` faz? |
+|---|---|---|---|---|---|
+| 1 | Parâmetros do cluster | `cp devops/aro-hcp/aro-hcp.env.example devops/aro-hcp/aro-hcp.env` e preencher | O arquivo preenchido é do ambiente (região, nomes, faixas de rede): fica fora do Git. Os scripts param enquanto houver `PLACEHOLDER`. | Uma vez | `parametros` |
+| 2 | Pré-requisitos do Azure | `./devops/aro-hcp/prereqs-azure.sh` | Ainda não há cluster nem Argo CD: rede, identidades, Key Vault e papéis precisam existir antes. | Uma vez | `azure` |
+| 3 | Cluster, node pool e acesso | `./devops/aro-hcp/criar-cluster.sh` | Idem: é o próprio cluster que vai rodar o Argo CD. | Uma vez | `cluster` |
+| 4 | Login com o Entra ID | capítulo 6 do [README do ARO HCP](../devops/aro-hcp/README.md#6-integração-com-o-microsoft-entra-id) | Cria objetos no Entra ID corporativo (fora do cluster), muitas vezes por outra equipe. | Uma vez | `entra` |
+| 5 | Renovar o acesso admin | `./devops/aro-hcp/criar-cluster.sh acesso` | A credencial admin do ARO HCP expira em **24 h**. | Antes de cada sessão de trabalho como admin | `hub` (renova se expirou) ou `cluster` |
+| 6 | Pull secret da Red Hat | `oc create secret … additional-pull-secret` ([passo 0](#0-pull-secret-da-red-hat-obrigatório-no-aro-hcp)) | É credencial pessoal ou da organização: não pode ir para o Git. Sem ela nenhum operador Red Hat instala. | Uma vez | `hub` |
+| 7 | Operador do GitOps | `oc apply -f bootstrap/0-hub/00-gitops-operator.yaml` ([passo 1](#1-instalar-o-openshift-gitops)) | Sem Argo CD não há quem instale o Argo CD. | Uma vez | `hub` |
+| 8 | Permissão do Argo CD | `oc apply -f bootstrap/0-hub/01-argocd-rbac.yaml` ([passo 2](#2-dar-ao-argo-cd-permissão-de-instalar-a-plataforma)) | Uma ServiceAccount não pode se dar `cluster-admin`: só um humano com `cluster-admin`. | Uma vez | `hub` |
+| 9 | Storage do Quay | `./bootstrap/0-hub/scripts/quay-storage-azure.sh` ([passo 3](#3-storage-do-quay-só-se-operadoresquayenabled-true)) | Cria recurso **no Azure** (fora do cluster) e grava a chave da storage account, que não pode ir para o Git. | Uma vez, antes de ligar o Quay | `hub` |
+| 10 | Raiz da plataforma | `oc apply -f bootstrap/0-hub/02-raiz-plataforma.yaml` ([passo 4](#4-raiz-da-plataforma)) | É o ponto de partida do Argo CD. Depois dele, tudo é Git. | Uma vez | `hub` |
+| 11 | Primeira conta do Quay | **Create Account** com `quayadmin` ([passo 6](#6-primeiro-acesso-a-cada-console)) | O Quay não cria usuário sozinho. Faça logo: até lá, qualquer um com acesso à rota pode criar a conta. | Uma vez, logo após o Quay subir | `quay` |
+| 12 | Mais workers (recomendado) | `NP_REPLICAS` no `aro-hcp.env` + `az aro hcp cluster nodepool update -g <rg> --cluster-name <cluster> -n workers --replicas 5` (conferir a quota antes: `prereqs-azure.sh verificar`) | O node pool é recurso do Azure, gerido pelos scripts do ARO HCP, não pelo Argo CD. | Antes de usar o hub de verdade | não |
 
 Tudo o que não está nesta tabela (liga/desliga, versão, parâmetros dos operadores) muda por
 **commit** no [`catalogo/values.yaml`](catalogo/values.yaml) ou no `values.yaml` de cada operador.

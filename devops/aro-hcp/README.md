@@ -22,6 +22,60 @@ por GitOps (`bootstrap/1-clusters/`, `clusters/`), e a esteira da branch `devops
 > **Outros clusters** (laboratórios) usam os mesmos scripts, com um `.env` para cada um, e depois
 > são importados no ACM do hub. Ver o [capítulo 10](#10-laboratórios-outros-clusters).
 
+## Início rápido: `./raiz.sh`
+
+O jeito mais simples de subir o cluster raiz inteiro, do zero até o hub pronto: um comando, que roda
+num container podman com as ferramentas certas (az 2.94 + extensão `aro`, oc 4.22, jq). Na estação
+basta o **podman** e um clone deste repositório na branch `devops`.
+
+**O que você precisa ter antes**
+
+| Item | Onde | Por quê |
+|---|---|---|
+| podman | `sudo dnf install podman` (Fedora/RHEL) · `brew install podman` (macOS) | roda a imagem de ferramentas, construída localmente na primeira vez |
+| Conta no Azure com **Owner** (ou Contributor + User Access Administrator) na subscription | [capítulo 1](#1-conta-e-permissões) | cria rede, identidades, papéis e o cluster |
+| Permissão para criar **app registrations** no Entra ID | [6.0](#60-quem-cria-a-app-registration-dois-modelos) | login no console e no `oc`, e o SP do ESO. Sem ela: modelo B (a equipe de nuvem entrega) |
+| Pull secret da Red Hat em `creds/pull-secret.txt` | <https://console.redhat.com/openshift/downloads> → *Pull secret* | sem ele nenhum operador Red Hat instala. `creds/` fica fora do Git |
+
+```bash
+git clone -b devops https://github.com/pecorawal/gitops-infra.git && cd gitops-infra
+mkdir -p creds && mv ~/Downloads/pull-secret.txt creds/ && chmod 600 creds/pull-secret.txt
+./raiz.sh
+```
+
+Na primeira vez o assistente pergunta os parâmetros (Enter aceita a sugestão; o significado de
+cada um está no [capítulo 2](#2-parâmetros-aro-hcpenv)) e grava `devops/aro-hcp/aro-hcp.env`, fora
+do Git. Depois pede o login do Azure por *device code*: abra o endereço que aparece, digite o código
+e entre com a sua conta. Daí em diante ele segue sozinho:
+
+| Etapa | O que acontece | Tempo |
+|---|---|---|
+| `parametros`, `login`, `pull-secret` | `.env`, login no Azure, conferência do pull secret | 5 min |
+| `azure` | rede, 13 identidades, Key Vault do etcd, papéis ([capítulo 3](#3-pré-requisitos-do-azure-o-que-precisa-existir)) | 5 min |
+| `cluster` | control plane, node pool e o contexto `hub` no seu `~/.kube/config` | 25-30 min |
+| `cofre` | cofre da plataforma e o app `<cluster>-eso` (só leitura no cofre) | 2 min |
+| `entra` | app `<cluster>-auth`, external auth, Secret do console ([capítulo 6](#6-integração-com-o-microsoft-entra-id)) | 5-10 min |
+| `hub` | pull secret no cluster, OpenShift GitOps, raiz da plataforma, Secret do ESO ([`plataforma/`](../../plataforma/README.md)) | 5 min |
+| `quay` | conta `quayadmin`, com usuário e senha só em `creds/quay-admin.txt` | 5-15 min (espera o Quay) |
+| `status` | espera as Applications ficarem Healthy e mostra as URLs e o comando de login | até 20 min |
+
+- **Parou no meio?** Corrija o que a mensagem diz e rode `./raiz.sh` de novo: cada etapa confere o
+  estado real no Azure e no cluster e pula o que já existe. Para uma etapa só: `./raiz.sh hub`.
+- **Só olhar:** `./raiz.sh --dry-run` lê tudo e mostra o que faria, sem criar nada.
+- **Segredos:** nenhum vai para o Git, para a tela ou para arquivo fora de `creds/`. O client
+  secret do console fica no cofre da plataforma, e o do ESO vai direto para o cluster.
+- **Modelo B (a equipe de nuvem cria os apps):** preencha `ENTRA_CLIENT_ID` e `ESO_SP_APPID` no
+  `.env`; o assistente pede os client secrets sem eco e mostra o que falta ajustar nos apps.
+- **Fim do caminho:** o hub com ACM, ACS, Quay, Pipelines e ESO. Laboratórios e clusters
+  gerenciados vêm depois ([capítulo 10](#10-laboratórios-outros-clusters)).
+- **Antes de liberar o hub para outras pessoas:** confira em
+  [`plataforma/operadores/eso/values.yaml`](../../plataforma/operadores/eso/values.yaml) se
+  `vaultUrl` e `tenantId` são os do **seu** cofre (`PLATAFORMA_KEYVAULT`). O catálogo vem do Git,
+  e o assistente avisa quando eles não batem.
+
+Os capítulos abaixo explicam o que cada etapa faz por baixo e servem para quem prefere rodar
+os scripts um a um, sem o container, ou precisa diagnosticar um problema.
+
 ## Dois caminhos: terminal ou portal
 
 O passo 1 (pré-requisitos do Azure) pode ser feito inteiro **pelo terminal** ou inteiro **pelo
@@ -1012,7 +1066,6 @@ TENANT_ID=$(az account show --query tenantId -o tsv)
 CONSOLE_URL=$(az aro hcp cluster show -n "$CLUSTER_NAME" -g "$CUSTOMER_RG_NAME" --query properties.console.url -o tsv)
 API_URL=$(az aro hcp cluster show -n "$CLUSTER_NAME" -g "$CUSTOMER_RG_NAME" --query properties.api.url -o tsv)
 ISSUER_URL="https://login.microsoftonline.com/${TENANT_ID}/v2.0"
-CALLBACK_PORT=8000        # porta local do `oc login`; tem de estar LIVRE na sua máquina (ver 6.7)
 echo "callback do console: ${CONSOLE_URL}/auth/callback"
 ```
 
@@ -1030,10 +1083,9 @@ De onde vem cada variável usada no capítulo:
 |---|---|---|---|
 | `CLUSTER_NAME`, `CUSTOMER_RG_NAME` | `aro-hcp.env` | `aro-hcp.env` | 6.1, 6.3 |
 | `CONSOLE_URL`, `API_URL` | 6.1 (`az aro hcp cluster show`) | 6.1, pela equipe de PaaS, **antes** do pedido | 6.2, 6.7 |
-| `CALLBACK_PORT` | 6.1 (escolha sua, padrão 8000) | 6.1; vai no pedido como `http://localhost:<porta>` | 6.2, 6.7 |
 | `TENANT_ID`, `ISSUER_URL` | 6.1 (`az account show`) | 6.1, e conferido com o *Directory (tenant) ID* devolvido | 6.3, 6.7 |
 | `CLIENT_ID` | 6.2.A (`az ad app create`) | devolvido pela equipe de nuvem (6.2.B, passo 5) | 6.3, 6.6, 6.7 |
-| `CLIENT_SECRET` | 6.2.A (`az ad app credential reset`) | devolvido pela equipe de nuvem (6.2.B, passo 5) | 6.4, 6.7 |
+| `CLIENT_SECRET` | 6.2.A (`az ad app credential reset`) | devolvido pela equipe de nuvem (6.2.B, passo 5) | 6.4 (só o console usa) |
 
 Ou seja: no modelo B, **as URLs nascem do lado da equipe de PaaS** (6.1, logo depois do cluster
 criado) e seguem no pedido; o que volta da equipe de nuvem são só os IDs e o secret.
@@ -1046,14 +1098,15 @@ O que o app precisa ter, nos dois modelos:
 |---|---|---|
 | Tipo de conta | *Accounts in this organizational directory only* (`AzureADMyOrg`) | Só contas do tenant. |
 | Redirect URI do console | `https://console-openshift-console.apps.<domínio>/auth/callback` (plataforma **Web**) | O console troca o código por token no servidor. |
-| Redirect URI do `oc` | `http://localhost:<CALLBACK_PORT>` (plataforma **Web**), ex.: `http://localhost:8000` | O `oc get-token` (exec plugin `oc-oidc`) abre um servidor local nessa porta para receber o código. |
-| Client secret | validade combinada (aqui, 1 ano) | Usado pelo console e no `oc login`. **Anote a validade** e renove antes (6.8). |
+| Redirect URI do `oc` | `http://localhost` (plataforma **Mobile and desktop applications**, sem porta) | O `oc get-token` (exec plugin `oc-oidc`) abre um servidor local numa porta livre para receber o código. Para `localhost` o Entra ID aceita qualquer porta. |
+| *Allow public client flows* | **Yes** (`isFallbackPublicClient`) | O `oc` é cliente público: troca o código com PKCE, sem client secret. Sem isso, ou com `localhost` na plataforma *Web*, o login falha com `AADSTS7000218`. |
+| Client secret | validade combinada (aqui, 1 ano) | Usado só pelo console. **Anote a validade** e renove antes (6.8). |
 | Permissões de API | as padrão (`User.Read` do Microsoft Graph, delegada) | O login usa só os escopos `openid` e `profile`. |
 | Service principal (*Enterprise application*) | criado | Sem ele o tenant não emite tokens para o app. O portal cria sozinho. |
 | Claim de grupos | opcional (6.6) | Só para RBAC por grupo. |
 
-Como a redirect do `oc` está na plataforma **Web**, o Entra ID exige o client secret também no
-`oc login`. Quem usa `oc` recebe o secret junto com o client ID.
+O `oc` é cliente público: quem faz login recebe só o client ID. O client secret fica com o console,
+no cofre e no cluster, e não precisa ser distribuído.
 
 #### 6.2.A Modelo A: a equipe de PaaS cria o app
 
@@ -1061,7 +1114,9 @@ Como a redirect do `oc` está na plataforma **Web**, o Entra ID exige o client s
 CLIENT_ID=$(az ad app create \
   --display-name "${CLUSTER_NAME}-auth" \
   --sign-in-audience AzureADMyOrg \
-  --web-redirect-uris "http://localhost:${CALLBACK_PORT}" "${CONSOLE_URL}/auth/callback" \
+  --web-redirect-uris "${CONSOLE_URL}/auth/callback" \
+  --public-client-redirect-uris "http://localhost" \
+  --is-fallback-public-client true \
   --query appId -o tsv)
 
 az ad sp create --id "$CLIENT_ID"          # service principal no tenant (necessário para emitir tokens)
@@ -1079,7 +1134,7 @@ Guarde `CLIENT_SECRET` num cofre de segredos. Ele não aparece de novo. Siga par
 ```bash
 echo "Nome sugerido:        ${CLUSTER_NAME}-auth"
 echo "Redirect URI console: ${CONSOLE_URL}/auth/callback"
-echo "Redirect URI oc:      http://localhost:${CALLBACK_PORT}"
+echo "Redirect URI oc:      http://localhost  (Mobile and desktop applications, public client flows: Yes)"
 ```
 
 **2. A equipe de PaaS abre o pedido.** Modelo de texto para o chamado:
@@ -1092,9 +1147,10 @@ do cluster OpenShift <nome-do-cluster>. O cluster usa o Entra ID como provedor O
 
 1. Nome: <nome-do-cluster>-auth
 2. Supported account types: Accounts in this organizational directory only (single tenant)
-3. Plataforma Web, redirect URIs:
-     https://console-openshift-console.apps.<domínio>/auth/callback
-     http://localhost:8000
+3. Redirect URIs:
+     plataforma Web: https://console-openshift-console.apps.<domínio>/auth/callback
+     plataforma Mobile and desktop applications: http://localhost
+   e em Authentication > Advanced settings: Allow public client flows = Yes
 4. Client secret com validade de <12 meses>, entregue pelo <cofre/canal seguro>, com a data de expiração
 5. Permissões de API: as padrão (Microsoft Graph User.Read, delegada). Não precisa de outras.
 6. (Opcional, para RBAC por grupo) Token configuration: groups claim = Security groups
@@ -1116,7 +1172,9 @@ Precisamos receber de volta:
 1. **Microsoft Entra ID** → **App registrations** → **New registration** → nome, *Accounts in this
    organizational directory only*, *Redirect URI*: plataforma **Web** e a URL do console →
    **Register**.
-2. **Authentication** → em *Web*, **Add URI** → `http://localhost:8000` → **Save**.
+2. **Authentication** → **Add a platform** → *Mobile and desktop applications* → em *Custom redirect
+   URIs*, `http://localhost` → **Configure**. Em *Advanced settings*, **Allow public client flows** →
+   **Yes** → **Save**. A URI `http://localhost` não vai na plataforma *Web*.
 3. **Certificates & secrets** → **New client secret** → validade → **Add**. Copie a coluna **Value**
    na hora: ela não aparece de novo.
 4. (Opcional) **Token configuration** → **Add groups claim** → *Security groups* → **Add**.
@@ -1140,8 +1198,8 @@ Ou pelo terminal, os mesmos comandos da 6.2.A com as URLs do pedido.
 > `AADSTS7000215: Invalid client secret provided`.
 
 **5. A equipe de PaaS carrega os dados e segue para a 6.3.** O pedido pode levar dias: o terminal
-da 6.1 provavelmente já foi fechado. Repita a 6.1 (ela recria `CONSOLE_URL`, `API_URL`,
-`CALLBACK_PORT` e `ISSUER_URL`) e então:
+da 6.1 provavelmente já foi fechado. Repita a 6.1 (ela recria `CONSOLE_URL`, `API_URL`
+e `ISSUER_URL`) e então:
 
 ```bash
 CLIENT_ID=<application-client-id>
@@ -1225,12 +1283,11 @@ O claim `groups` traz o **object ID** do grupo, não o nome. Em tenants grandes,
 
 Quem está no terminal da 6.1 já tem todas as variáveis. Quem faz o login normalmente **não** está: é
 outra pessoa, ou outro dia, e muitas vezes sem acesso à subscription (sem `az`). Para essa pessoa a
-equipe de PaaS entrega os valores abaixo (o secret por canal seguro, nunca em chat ou e-mail). Para
+equipe de PaaS entrega os valores abaixo. Nenhum é segredo: o `oc` não usa client secret. Para
 gerar a lista, no terminal da 6.1:
 
 ```bash
-printf 'API_URL=%s\nISSUER_URL=%s\nCLIENT_ID=%s\nCALLBACK_PORT=%s\n' \
-  "$API_URL" "$ISSUER_URL" "$CLIENT_ID" "$CALLBACK_PORT"
+printf 'API_URL=%s\nISSUER_URL=%s\nCLIENT_ID=%s\n' "$API_URL" "$ISSUER_URL" "$CLIENT_ID"
 # sem o terminal da 6.1: API_URL=$(oc --context hub whoami --show-server)
 ```
 
@@ -1240,8 +1297,6 @@ Quem vai logar carrega os valores recebidos:
 API_URL=https://api.<domínio>:443
 ISSUER_URL=https://login.microsoftonline.com/<directory-tenant-id>/v2.0
 CLIENT_ID=<application-client-id>
-CALLBACK_PORT=8000                                    # tem de estar cadastrada como redirect URI
-read -rsp "client secret: " CLIENT_SECRET; echo
 ```
 
 E faz o login:
@@ -1250,25 +1305,24 @@ E faz o login:
 oc login "$API_URL" \
   --exec-plugin=oc-oidc \
   --client-id="$CLIENT_ID" \
-  --client-secret="$CLIENT_SECRET" \
   --issuer-url="$ISSUER_URL" \
-  --extra-scopes=profile \
-  --callback-port="$CALLBACK_PORT"
+  --extra-scopes=profile
 
 oc auth whoami          # deve mostrar o seu preferred_username
 ```
 
-O navegador abre o login do Entra ID. O retorno chega em `http://localhost:<CALLBACK_PORT>`.
+O navegador abre o login do Entra ID. O retorno chega em `http://localhost:<porta>`, numa porta
+livre escolhida pelo `oc`. Não há client secret no `oc login`: o app trata o `oc` como cliente
+público (6.2).
 
-> **`bind: address already in use`**: outro programa está usando a porta (no nosso caso, um
-> `gohttpserver` na 8000). Libere a porta, ou cadastre outra redirect URI e use essa porta no
-> `--callback-port`:
+> **`AADSTS7000218: The request body must contain … 'client_assertion' or 'client_secret'`**: o app
+> não está como cliente público. Confira e corrija (no modelo B, peça à equipe de nuvem):
 > ```bash
-> az ad app update --id "$CLIENT_ID" --web-redirect-uris \
->   "http://localhost:8000" "http://localhost:8080" "${CONSOLE_URL}/auth/callback"   # a lista é substituída inteira
+> az ad app show --id "$CLIENT_ID" --query "{web:web.redirectUris, desktop:publicClient.redirectUris, publico:isFallbackPublicClient}"
+> az ad app update --id "$CLIENT_ID" --web-redirect-uris "${CONSOLE_URL}/auth/callback" \
+>   --public-client-redirect-uris "http://localhost" --is-fallback-public-client true
 > ```
-> Veja quem está usando a porta com `ss -ltnp | grep :8000`. Se aparecer `AADSTS50011` (redirect URI
-> mismatch), espere 1 a 2 minutos pela propagação no Entra ID.
+> `http://localhost` não pode ficar na plataforma *Web*. A mudança leva 1 a 2 minutos para valer.
 
 ### 6.8 Manutenção
 
@@ -1276,9 +1330,8 @@ O navegador abre o login do Entra ID. O retorno chega em `http://localhost:<CALL
 |---|---|---|
 | Validade do secret | `az ad app show --id "$CLIENT_ID" --query "passwordCredentials[].endDateTime"` | Data informada na entrega (6.2.B, passo 4). Agende o pedido de renovação com folga. |
 | Renovar o secret | `az ad app credential reset --id "$CLIENT_ID" --append …` | Pedir um **novo** secret sem apagar o atual, e só pedir a remoção do antigo depois da troca |
-| Trocar o secret no cluster | `oc set data secret/$SECRET_NAME -n openshift-config clientSecret=…`, e quem usa `oc` atualiza o próprio `--client-secret` | Igual: é feito pela equipe de PaaS |
+| Trocar o secret no cluster | `oc set data secret/$SECRET_NAME -n openshift-config clientSecret=…` (quem usa `oc` não é afetado) | Igual: é feito pela equipe de PaaS |
 | Domínio do console mudou (cluster recriado) | Atualizar a redirect URI do console no app | Pedir a troca da redirect URI do console |
-| Outra porta para o `oc login` | `az ad app update --id "$CLIENT_ID" --web-redirect-uris …` (6.7) | Pedir a inclusão de `http://localhost:<porta>` |
 | RBAC por grupo (6.6) | `az ad app update … groupMembershipClaims=SecurityGroup` | Pedir o groups claim e os object IDs dos grupos |
 | Remover a integração | `az aro hcp cluster external-auth delete … -n entra` e `az ad app delete --id "$CLIENT_ID"` | O `external-auth delete` é da equipe de PaaS. Pedir a remoção do app |
 
@@ -1312,12 +1365,12 @@ sozinho.
 | `clusterversion`: `Unable to apply 4.x: the cluster operator console is not available` (`RouteHealthAvailable … 503`) logo após criar o cluster | Esperado: sem autenticação externa o console não é instalado | Fazer o [capítulo 6](#6-integração-com-o-microsoft-entra-id). Some sozinho ao final da 6.4. |
 | Console continua 503 com o `external-auth` em `Succeeded`; em `openshift-console` só existe o deployment `downloads` | Falta o Secret do client do console em `openshift-config` | [6.4](#64-secret-do-console-no-cluster). Em 1 a 3 min o deployment `console` aparece. |
 | `external-auth create`: `-c: Invalid format: '' does not fully match regular expression …` | `CLUSTER_NAME` vazio (terminal novo, ou `source` fora da raiz do repositório). Em geral `CLIENT_ID`/`ISSUER_URL` também estão vazios | Refazer a [6.1](#61-variáveis) a partir da raiz e conferir as variáveis antes do `create`. |
-| Login: `AADSTS50011: The redirect URI 'http://localhost:<porta>' … does not match` | A porta do `--callback-port` (ou a URL do console) não está nas redirect URIs do app. Também acontece quando o `CLIENT_ID` é de **outro app** (reaproveitado de outro ambiente) | Conferir com `az ad app show --id "$CLIENT_ID" --query web.redirectUris`. Se o app não é o do cluster, criar um dedicado (6.2) e refazer 6.3 (`external-auth delete` + `create`) e 6.4 (`oc set data secret/…`). Se só falta a porta, incluí-la (6.7). Propagação: 1 a 2 min. |
-| Login: `AADSTS7000215: Invalid client secret provided` | Usado o *Secret ID* em vez do valor, ou secret de outro app | Gerar um secret novo (6.8) e atualizar o Secret do console e o `--client-secret`. |
+| Login: `AADSTS50011: The redirect URI 'http://localhost:<porta>' … does not match` | `http://localhost` não está na plataforma *Mobile and desktop applications* do app (ou a URL do console não está em *Web*). Também acontece quando o `CLIENT_ID` é de **outro app** (reaproveitado de outro ambiente) | Conferir com `az ad app show --id "$CLIENT_ID" --query "{web:web.redirectUris, desktop:publicClient.redirectUris}"`. Se o app não é o do cluster, criar um dedicado (6.2) e refazer 6.3 (`external-auth delete` + `create`) e 6.4 (`oc set data secret/…`). Se só falta a URI, ver 6.7. Propagação: 1 a 2 min. |
+| Login: `AADSTS7000218: … must contain … 'client_assertion' or 'client_secret'` | O app trata o `oc` como confidencial: `http://localhost` na plataforma *Web* ou *Allow public client flows* desligado (apps criados por versões antigas do `entra-id.sh`) | [6.7](#67-login-pelo-oc): mover `http://localhost` para cliente público e ligar `--is-fallback-public-client`. `./raiz.sh entra` (ou `criar-cluster.sh entra`) corrige sozinho no modelo A. |
+| Console: `AADSTS7000215: Invalid client secret provided` | Usado o *Secret ID* em vez do valor, ou secret de outro app | Gerar um secret novo (6.8) e atualizar o Secret do console (6.4). |
 | `oc get co authentication`: `NotFound` | Esperado com OIDC externo: o OAuth interno do OpenShift é desligado | Nada a fazer. |
 | `criar-cluster.sh`/`prereqs-azure.sh`: `KMS_ENABLED=false, mas o 'az aro hcp cluster create' atual exige KMS`. Sem a checagem, o Azure responde `must be specified when encryptionType is KMS` / `a user-assigned identity for the kms control plane operator is required` | A extensão `aro` da CLI força `keyManagementMode=CustomerManaged` | `KMS_ENABLED="true"` no `aro-hcp.env` e rodar `prereqs-azure.sh` de novo ([3.5](#35-key-vault-e-chave-do-etcd-kms_enabledtrue)). |
 | `resposta das Azure Policies ilegível: verificação de região NÃO feita` | A leitura das policies falhou (permissão ou erro transitório) | A criação segue, mas sem a garantia da região: confira à mão as policies de `allowedLocations` do management group. |
-| `oc login`: `bind: address already in use` | Porta do callback ocupada | [6.7](#67-login-pelo-oc). |
 | `oc login -u <usuário>`: `couldn't get …/.well-known/oauth-authorization-server: unexpected response status 404` | Com login externo (Entra ID) não existe o OAuth interno do OpenShift: usuário e senha não funcionam no `oc` | Usar o exec plugin: `oc login --exec-plugin=oc-oidc …` ([6.7](#67-login-pelo-oc)). |
 | Navegador: *This site can't be reached* em `localhost:<porta>` depois de logar no Entra ID | O `oc login` foi interrompido antes do callback, ou o navegador resolveu `localhost` para IPv6 (`::1`) e o `oc` escuta só em `127.0.0.1` | Deixe o `oc login` rodando até concluir. Se persistir, troque `localhost` por `127.0.0.1` na URL da barra de endereços e recarregue. |
 | `oc`: `Forbidden` depois do login | Usuário sem papel | [6.5](#65-permissões-rbac). |
@@ -1440,8 +1493,8 @@ o resto (external-auth, Secret do console, `cluster-admin`).
 ### 10.4 Login pelo `oc`
 
 É a seção 6.7. O client ID é o do app `<nome>-auth`
-(`az ad app list --display-name <nome>-auth --query "[?displayName=='<nome>-auth'].appId" -o tsv`), e o client secret está no
-cofre da plataforma, no segredo `entra-<nome>`.
+(`az ad app list --display-name <nome>-auth --query "[?displayName=='<nome>-auth'].appId" -o tsv`).
+O `oc login` não usa client secret; o do console fica no cofre da plataforma, no segredo `entra-<nome>`.
 
 ### 10.5 Remover um laboratório
 

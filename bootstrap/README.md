@@ -31,7 +31,7 @@ bootstrap/
 
 | Etapa | O que se aplica à mão | Guia |
 |---|---|---|
-| — | O cluster-raiz (ARO HCP), criado pelos scripts | [`devops/aro-hcp/`](../devops/aro-hcp/README.md) |
+| — | O cluster-raiz (ARO HCP) e a etapa 0 inteira: `./raiz.sh` (container podman) ou os scripts um a um | [Início rápido](../devops/aro-hcp/README.md#início-rápido-raizsh), [`devops/aro-hcp/`](../devops/aro-hcp/README.md) |
 | 0 | `0-hub/00`, `01`, o script do Quay (se ligado), o `keyvault-plataforma.sh` e o Secret do ESO (se for usar o cofre da plataforma) e `02` | [`plataforma/`](../plataforma/README.md) |
 | 1 | `1-clusters/raiz/00-rbac-acm.yaml` e `root-main.yaml`. Laboratórios ARO HCP saem dos scripts, sem GitOps | [`docs/main/`](../docs/main/00-visao-geral.md), [laboratórios ARO HCP](../devops/aro-hcp/README.md#10-laboratórios-outros-clusters) |
 | 2 | As raízes de `2-aplicacoes/` que o ambiente usa | [`devops/`](../devops/README.md), [`seguranca/`](../seguranca/README.md) |
